@@ -48,8 +48,8 @@ namespace PAYROLL
 
             var main = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
             BuildMain(main);
-            Controls.Add(main);          // fill first...
-            Controls.Add(BuildSidebar()); // ...then left → sidebar takes the real left edge
+            Controls.Add(main);                 // fill first...
+            Controls.Add(BuildTopNavigation()); // ...then the HR-style top navigation
 
             Navigate("payroll");
             notificationTimer = new System.Windows.Forms.Timer { Interval = 30000 };
@@ -59,37 +59,39 @@ namespace PAYROLL
         }
 
         // ------------------------------------------------------------------
-        // SIDEBAR — much simpler than the admin one: only two destinations
+        // TOP NAVIGATION — same visual language as the HR dashboard, with
+        // employee and supervisor-specific destinations.
         // ------------------------------------------------------------------
-        private Panel BuildSidebar()
+        private Panel BuildTopNavigation()
         {
-            var sidebar = new Panel { Dock = DockStyle.Left, Width = 224, BackColor = Theme.Navy };
-
-            var logoBar = new Panel { Dock = DockStyle.Top, Height = 78, BackColor = Theme.Navy };
-            logoBar.Paint += (s, e) =>
+            var topBar = new Panel { Dock = DockStyle.Top, Height = 74, BackColor = Color.White };
+            topBar.Paint += (s, e) =>
             {
-                using var path = Gfx.Round(new RectangleF(20, 20, 38, 38), 11);
-                using var b = new SolidBrush(Theme.Accent);
-                e.Graphics.FillPath(b, path);
-                Icons.Draw(e.Graphics, IconKind.Building, new Rectangle(29, 29, 20, 20), Color.White, 1.7f);
+                using var border = new Pen(Theme.CardBorder);
+                e.Graphics.DrawLine(border, 0, topBar.Height - 1, topBar.Width, topBar.Height - 1);
             };
-            var logoText = new Label
+            var brand = new Panel { Dock = DockStyle.Left, Width = 158, BackColor = Color.White };
+            brand.Paint += (s, e) =>
             {
-                Text = "PAYROLL", Font = new Font("Segoe UI Semibold", 12f), ForeColor = Color.White,
-                Location = new Point(70, 30), AutoSize = true, BackColor = Theme.Navy
+                using (var path = Gfx.Round(new RectangleF(20, 18, 38, 38), 10))
+                using (var b = new SolidBrush(Theme.Accent)) e.Graphics.FillPath(b, path);
+                TextRenderer.DrawText(e.Graphics, "P", Theme.H2, new Rectangle(20, 18, 38, 38), Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(e.Graphics, "PAYROLL", Theme.BodyBold,
+                    new Point(68, 27), Theme.TextDark);
             };
-            logoBar.Controls.Add(logoText);
 
             var nav = new FlowLayoutPanel
             {
-                Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
-                WrapContents = false, BackColor = Theme.Navy, Padding = new Padding(0, 12, 0, 0)
+                Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false, AutoScroll = true, BackColor = Color.White,
+                Padding = new Padding(0, 15, 0, 0)
             };
-            navPayroll = new SidebarButton { Text = "My Payroll", Icon = IconKind.Chart, Width = 224, Height = 46, Margin = new Padding(0), Active = true };
-            navPayslips = new SidebarButton { Text = "My Payslips", Icon = IconKind.Card, Width = 224, Height = 46, Margin = new Padding(0) };
-            navCalendar = new SidebarButton { Text = "My Calendar", Icon = IconKind.Calendar, Width = 224, Height = 46, Margin = new Padding(0) };
-            navLeave = new SidebarButton { Text = "My Leave", Icon = IconKind.Calendar, Width = 224, Height = 46, Margin = new Padding(0) };
-            navTickets = new SidebarButton { Text = "My Tickets", Icon = IconKind.Bell, Width = 224, Height = 46, Margin = new Padding(0) };
+            navPayroll = CreateTopNavigationButton("My Payroll", IconKind.Chart);
+            navPayslips = CreateTopNavigationButton("My Payslips", IconKind.Card);
+            navCalendar = CreateTopNavigationButton("My Calendar", IconKind.Calendar);
+            navLeave = CreateTopNavigationButton("My Leave", IconKind.Calendar);
+            navTickets = CreateTopNavigationButton("My Tickets", IconKind.Bell);
             navPayroll.Click += (s, e) => Navigate("payroll");
             navPayslips.Click += (s, e) => Navigate("payslips");
             navCalendar.Click += (s, e) => Navigate("calendar");
@@ -105,27 +107,95 @@ namespace PAYROLL
                 navTeamAttendance = new SidebarButton
                 {
                     Text = "Team Attendance", Icon = IconKind.Users,
-                    Width = 224, Height = 46, Margin = new Padding(0)
+                    Width = TextRenderer.MeasureText("Team Attendance", Theme.Body).Width + 52,
+                    Height = 44, Margin = new Padding(2, 0, 2, 0),
+                    TopNavigation = true
                 };
                 navTeamAttendance.Click += (s, e) => Navigate("attendance");
                 nav.Controls.Add(navTeamAttendance);
             }
 
-            var logoutBar = new Panel { Dock = DockStyle.Bottom, Height = 60, BackColor = Theme.Navy };
+            var right = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Right, AutoSize = true, WrapContents = false,
+                FlowDirection = FlowDirection.LeftToRight, BackColor = Color.White,
+                Padding = new Padding(0, 15, 18, 0)
+            };
+            var profile = new Panel
+            {
+                Size = new Size(164, 44), Cursor = Cursors.Hand,
+                BackColor = Color.White, Margin = new Padding(0, 0, 8, 0)
+            };
+            profile.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var b = new SolidBrush(Theme.Navy)) e.Graphics.FillEllipse(b, 0, 2, 36, 36);
+                TextRenderer.DrawText(e.Graphics, Initials(username), Theme.SmallBold,
+                    new Rectangle(0, 2, 36, 36), Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(e.Graphics, username, Theme.BodyBold,
+                    new Rectangle(44, 2, 100, 36), Theme.TextDark,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(e.Graphics, "v", Theme.SmallBold,
+                    new Rectangle(144, 2, 16, 36), Theme.TextGray,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            };
+            var profileMenu = new ContextMenuStrip();
+            profileMenu.Items.Add(new ToolStripMenuItem("Signed in as " + username) { Enabled = false });
+            profileMenu.Items.Add(new ToolStripSeparator());
+            var profileLogout = new ToolStripMenuItem("Log out");
+            profileLogout.Click += (s, e) =>
+            {
+                var login = new LoginForm();
+                login.Show();
+                Close();
+            };
+            profileMenu.Items.Add(profileLogout);
+            profile.Click += (s, e) => profileMenu.Show(profile, new Point(0, profile.Height));
+            notificationButton = new Button
+            {
+                Text = "Notifications", Size = new Size(112, 34), FlatStyle = FlatStyle.Flat,
+                BackColor = Color.White, ForeColor = Theme.TextDark, Font = Theme.SmallBold,
+                Margin = new Padding(0, 5, 8, 0)
+            };
+            notificationButton.FlatAppearance.BorderColor = Theme.CardBorder;
+            notificationButton.Click += (s, e) => OpenNotifications();
+
             var logoutBtn = new SidebarButton
-            { Text = "Logout", Icon = IconKind.Logout, Width = 224, Height = 46, Location = new Point(0, 7) };
+            {
+                Text = "Logout", Icon = IconKind.Logout, Width = 108, Height = 44,
+                Margin = new Padding(0), TopNavigation = true
+            };
             logoutBtn.Click += (s, e) =>
             {
                 var login = new LoginForm();
                 login.Show();
                 Close();
             };
-            logoutBar.Controls.Add(logoutBtn);
+            right.Controls.Add(profile);
+            right.Controls.Add(notificationButton);
+            right.Controls.Add(logoutBtn);
 
-            sidebar.Controls.Add(nav);
-            sidebar.Controls.Add(logoutBar);
-            sidebar.Controls.Add(logoBar);
-            return sidebar;
+            topBar.Controls.Add(nav);
+            topBar.Controls.Add(right);
+            topBar.Controls.Add(brand);
+            return topBar;
+        }
+
+        private static SidebarButton CreateTopNavigationButton(string text, IconKind icon)
+            => new SidebarButton
+            {
+                Text = text, Icon = icon,
+                Width = TextRenderer.MeasureText(text, Theme.Body).Width + 52,
+                Height = 44,
+                Margin = new Padding(2, 0, 2, 0), TopNavigation = true
+            };
+
+        private static string Initials(string name)
+        {
+            var parts = name.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return "?";
+            return (parts[0][0] + (parts.Length > 1 ? parts[^1][0].ToString() : "")).ToUpperInvariant();
         }
 
         // ------------------------------------------------------------------
@@ -133,35 +203,14 @@ namespace PAYROLL
         // ------------------------------------------------------------------
         private void BuildMain(Panel main)
         {
-            var header = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White };
+            main.Padding = new Padding(24, 14, 24, 16);
+            var header = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Theme.Bg };
             headerTitle = new Label
             {
-                Text = "My Payroll", Font = new Font("Segoe UI Semibold", 17f), ForeColor = Theme.TextDark,
-                Location = new Point(24, 20), AutoSize = true, BackColor = Color.White
+                Text = "My Payroll", Font = Theme.H1, ForeColor = Theme.TextDark,
+                Location = new Point(2, 14), AutoSize = true, BackColor = Theme.Bg
             };
-            var welcome = new Label
-            {
-                Text = "Signed in as " + username, Font = Theme.Small, ForeColor = Theme.TextGray,
-                AutoSize = true, BackColor = Color.White
-            };
-            notificationButton = new Button
-            {
-                Text = "Notifications", Size = new Size(112, 34), FlatStyle = FlatStyle.Flat,
-                BackColor = Color.White, ForeColor = Theme.TextDark, Font = Theme.SmallBold,
-                Anchor = AnchorStyles.Top | AnchorStyles.Right
-            };
-            notificationButton.FlatAppearance.BorderColor = Theme.CardBorder;
-            notificationButton.Click += (s, e) => OpenNotifications();
-            header.Resize += (s, e) =>
-            {
-                welcome.Location = new Point(header.Width - welcome.Width - 24, 24);
-                notificationButton.Location = new Point(welcome.Left - notificationButton.Width - 16, 15);
-            };
-            header.Controls.Add(notificationButton);
             header.Controls.Add(headerTitle);
-            header.Controls.Add(welcome);
-            welcome.Location = new Point(header.Width - welcome.Width - 24, 24);
-            notificationButton.Location = new Point(welcome.Left - notificationButton.Width - 16, 15);
 
             warningBanner = new Label
             {
@@ -170,7 +219,7 @@ namespace PAYROLL
                 TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0)
             };
 
-            contentHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(24) };
+            contentHost = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
 
             main.Controls.Add(contentHost);   // fill first...
             main.Controls.Add(warningBanner); // ...strip just below the header...

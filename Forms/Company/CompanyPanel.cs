@@ -333,8 +333,11 @@ namespace PAYROLL
                 BackColor = Theme.Bg,
                 Padding = new Padding(0)
             };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 280));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            // Keep the employee/team table on the left where it can use the
+            // wider working area. The calendar remains visible in the upper
+            // right, matching the HR dashboard's information hierarchy.
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 72));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
@@ -367,15 +370,18 @@ namespace PAYROLL
 
             var calendarColumn = new TableLayoutPanel
             {
-                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
+                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = attendanceOnly ? 1 : 2,
                 BackColor = Theme.Bg, Margin = Padding.Empty, Padding = Padding.Empty
             };
             calendarColumn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             calendarColumn.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            calendarColumn.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             calendarMonth.Dock = DockStyle.Top;
             calendarColumn.Controls.Add(calendarMonth, 0, 0);
-            calendarColumn.Controls.Add(BuildMyAttendancePanel(), 0, 1);
+            if (!attendanceOnly)
+            {
+                calendarColumn.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+                calendarColumn.Controls.Add(BuildMyAttendancePanel(), 0, 1);
+            }
 
             calendarEventsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
             GridStyle.Apply(calendarEventsGrid);
@@ -404,6 +410,14 @@ namespace PAYROLL
                     e.CellStyle.ForeColor = Theme.Accent;
                     calendarEventsGrid.Rows[e.RowIndex].Cells[e.ColumnIndex].ToolTipText = "Click to view the undertime follow-up record";
                 }
+            };
+            calendarEventsGrid.CellContentClick += (s, e) =>
+            {
+                if (!attendanceOnly || e.RowIndex < 0 || e.ColumnIndex < 0 ||
+                    calendarEventsGrid.Columns[e.ColumnIndex].Name != "RecordAttendance") return;
+                if (calendarEventsGrid.Rows[e.RowIndex].Cells["EmployeeID"].Value is not int employeeId) return;
+                string employeeName = calendarEventsGrid.Rows[e.RowIndex].Cells["Employee"].Value?.ToString() ?? "Employee";
+                OpenSupervisorAttendance(employeeId, employeeName);
             };
             calendarDepartmentCards = new FlowLayoutPanel
             {
@@ -446,9 +460,9 @@ namespace PAYROLL
             };
             var recordAttendance = new ModernButton
             {
-                Text = "Record Selected Attendance",
+                Text = "Record Employee Attendance",
                 Dock = DockStyle.Right,
-                Size = new Size(220, 34),
+                Size = new Size(230, 34),
                 SurroundColor = Theme.Bg,
                 Visible = attendanceOnly
             };
@@ -472,8 +486,8 @@ namespace PAYROLL
 
             layout.Controls.Add(title, 0, 0);
             layout.Controls.Add(calendarDateLabel, 1, 0);
-            layout.Controls.Add(calendarColumn, 0, 1);
-            layout.Controls.Add(details, 1, 1);
+            layout.Controls.Add(details, 0, 1);
+            layout.Controls.Add(calendarColumn, 1, 1);
             page.Controls.Add(layout);
             return page;
         }
@@ -781,6 +795,19 @@ namespace PAYROLL
             calendarEventsGrid.Columns["AttendanceDate"]!.Visible = false;
             calendarEventsGrid.Columns["OvertimeMinutes"]!.Visible = false;
             calendarEventsGrid.Columns["OvertimeApproved"]!.Visible = false;
+            if (attendanceOnly && calendarEventsGrid.Columns["RecordAttendance"] == null)
+            {
+                var recordColumn = new DataGridViewButtonColumn
+                {
+                    Name = "RecordAttendance",
+                    HeaderText = "Action",
+                    Text = "Record",
+                    UseColumnTextForButtonValue = true,
+                    Width = 86,
+                    FlatStyle = FlatStyle.Flat
+                };
+                calendarEventsGrid.Columns.Add(recordColumn);
+            }
             if (calendarEventsGrid.Columns["Employee"] is DataGridViewColumn employeeColumn)
                 employeeColumn.AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells;
             foreach (string columnName in new[] { "Time In", "Break Out", "Break In", "Time Out", "Overtime Hours" })
@@ -833,12 +860,6 @@ namespace PAYROLL
         private void OpenSelectedSupervisorAttendance()
         {
             if (!attendanceOnly) return;
-            if (calendarMonth.SelectionStart.Date != DateTime.Today)
-            {
-                MessageBox.Show(this, "Attendance can only be recorded for today. Select today's date in the calendar.",
-                    "Team Attendance", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
             if (calendarEventsGrid.CurrentRow?.Cells["EmployeeID"].Value is not int employeeId ||
                 string.IsNullOrWhiteSpace(calendarEventsGrid.CurrentRow.Cells["Employee"].Value?.ToString()))
             {
@@ -848,6 +869,17 @@ namespace PAYROLL
             }
 
             string employeeName = calendarEventsGrid.CurrentRow.Cells["Employee"].Value?.ToString() ?? "Employee";
+            OpenSupervisorAttendance(employeeId, employeeName);
+        }
+
+        private void OpenSupervisorAttendance(int employeeId, string employeeName)
+        {
+            if (calendarMonth.SelectionStart.Date != DateTime.Today)
+            {
+                MessageBox.Show(this, "Attendance can only be recorded for today. Select today's date in the calendar.",
+                    "Team Attendance", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             using var entry = new SupervisorAttendanceEntryForm(employeeName, employeeId, LoadCalendar);
             entry.ShowDialog(this);
         }

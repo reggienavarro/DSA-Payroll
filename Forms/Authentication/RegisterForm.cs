@@ -99,25 +99,39 @@ namespace PAYROLL
             };
             btnCreate.Click += BtnCreate_Click;
 
-            var backRow = new Label
+            var backRow = new FlowLayoutPanel
+            {
+                Location = new Point(0, 492),
+                Size = new Size(360, 28),
+                AutoSize = false,
+                AutoScroll = false,
+                BackColor = Color.White,
+                FlowDirection = FlowDirection.LeftToRight,
+                WrapContents = false,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
+            };
+            var backPrompt = new Label
             {
                 Text = "Already have an account?",
                 Font = Theme.Body,
                 ForeColor = Theme.TextGray,
                 AutoSize = true,
-                Location = new Point(0, 492),
-                BackColor = Color.White
+                BackColor = Color.White,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty
             };
             var backLink = new LinkLabel
             {
                 Text = "Back to Login",
                 Font = Theme.BodyBold,
                 AutoSize = true,
-                Location = new Point(backRow.Right + 6, 492),
                 BackColor = Color.White,
                 LinkColor = Theme.Accent,
                 ActiveLinkColor = Theme.AccentDark,
-                LinkBehavior = LinkBehavior.HoverUnderline
+                LinkBehavior = LinkBehavior.HoverUnderline,
+                Margin = new Padding(6, 0, 0, 0),
+                Padding = Padding.Empty
             };
             backLink.Click += (s, e) => Close();
 
@@ -129,8 +143,9 @@ namespace PAYROLL
             card.Controls.Add(confirmField);
             card.Controls.Add(errorLabel);
             card.Controls.Add(btnCreate);
+            backRow.Controls.Add(backPrompt);
+            backRow.Controls.Add(backLink);
             card.Controls.Add(backRow);
-            card.Controls.Add(backLink);
 
             rightPanel.Controls.Add(card);
             rightPanel.Resize += (s, e) => CenterCard();
