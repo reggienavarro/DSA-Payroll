@@ -47,29 +47,36 @@ namespace PAYROLL
         private void BuildRightPanel()
         {
             rightPanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
-            loginCard = new Panel { Size = new Size(360, 400), BackColor = Color.White };
+            loginCard = new RoundedPanel
+            {
+                Size = new Size(390, 430),
+                BackColor = Color.White,
+                SurroundColor = rightPanel.BackColor,
+                CornerRadius = 18,
+                Padding = new Padding(15)
+            };
 
             var title = new Label
             {
-                Text = "Welcome Back",
+                Text = "Welcome back",
                 Font = new Font("Segoe UI Semibold", 22f),
                 ForeColor = Theme.TextDark,
                 AutoSize = true,
-                Location = new Point(0, 0),
+                Location = new Point(15, 18),
                 BackColor = Color.White
             };
             var subtitle = new Label
             {
-                Text = "Sign in to manage payroll and employee records.",
+                Text = "Sign in to continue to your workspace",
                 Font = Theme.Body,
                 ForeColor = Theme.TextGray,
                 AutoSize = true,
-                Location = new Point(0, 40),
+                Location = new Point(15, 58),
                 BackColor = Color.White
             };
 
-            var (userField, userBox) = InputField.Create("USERNAME", false, new Size(360, 44), new Point(0, 96));
-            var (passField, passBox) = InputField.Create("PASSWORD", true, new Size(360, 44), new Point(0, 176));
+            var (userField, userBox) = InputField.Create("USERNAME", false, new Size(360, 44), new Point(15, 112));
+            var (passField, passBox) = InputField.Create("PASSWORD", true, new Size(360, 44), new Point(15, 192));
             txtUsername = userBox;
             txtPassword = passBox;
             passBox.KeyDown += (s, e) =>
@@ -83,7 +90,7 @@ namespace PAYROLL
                 ForeColor = Theme.RedText,
                 Font = Theme.SmallBold,
                 Size = new Size(360, 20),
-                Location = new Point(0, 246),
+                Location = new Point(15, 268),
                 BackColor = Color.White,
                 Visible = false
             };
@@ -91,7 +98,7 @@ namespace PAYROLL
             var btnLogin = new ModernButton
             {
                 Text = "Login",
-                Location = new Point(0, 272),
+                Location = new Point(15, 294),
                 Size = new Size(360, 44),
                 SurroundColor = Color.White
             };
@@ -99,7 +106,7 @@ namespace PAYROLL
 
             var registerRow = new FlowLayoutPanel
             {
-                Location = new Point(0, 332),
+                Location = new Point(15, 354),
                 Size = new Size(360, 28),
                 AutoSize = false,
                 BackColor = Color.White,

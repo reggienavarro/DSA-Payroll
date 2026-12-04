@@ -136,7 +136,7 @@ namespace PAYROLL
             var header = new Panel { Dock = DockStyle.Top, Height = 64, BackColor = Color.White };
             headerTitle = new Label
             {
-                Text = "My Payroll", Font = Theme.H1, ForeColor = Theme.TextDark,
+                Text = "My Payroll", Font = new Font("Segoe UI Semibold", 17f), ForeColor = Theme.TextDark,
                 Location = new Point(24, 20), AutoSize = true, BackColor = Color.White
             };
             var welcome = new Label

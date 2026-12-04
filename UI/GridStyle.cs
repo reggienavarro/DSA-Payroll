@@ -17,8 +17,8 @@ namespace PAYROLL.UI
             grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.None;
             grid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
             grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
-            grid.ColumnHeadersHeight = 46;
-            grid.RowTemplate.Height = 42;
+            grid.ColumnHeadersHeight = 50;
+            grid.RowTemplate.Height = 48;
             grid.AllowUserToAddRows = false;
             grid.AllowUserToDeleteRows = false;
             grid.AllowUserToResizeRows = false;
@@ -29,12 +29,12 @@ namespace PAYROLL.UI
 
             grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle
             {
-                BackColor = Color.White,
-                ForeColor = Theme.TextGray,
+                BackColor = Color.FromArgb(248, 249, 252),
+                ForeColor = Theme.TextDark,
                 SelectionBackColor = Color.White,
                 SelectionForeColor = Theme.TextGray,
-                Font = Theme.SmallBold,
-                Padding = new Padding(10, 0, 0, 0),
+                Font = Theme.BodyBold,
+                Padding = new Padding(14, 0, 0, 0),
                 Alignment = DataGridViewContentAlignment.MiddleLeft
             };
 
@@ -45,7 +45,7 @@ namespace PAYROLL.UI
                 SelectionBackColor = Theme.AccentSoft,
                 SelectionForeColor = Theme.TextDark,
                 Font = Theme.Body,
-                Padding = new Padding(10, 0, 10, 0),
+                Padding = new Padding(14, 0, 10, 0),
                 Alignment = DataGridViewContentAlignment.MiddleLeft,
                 WrapMode = DataGridViewTriState.False
             };

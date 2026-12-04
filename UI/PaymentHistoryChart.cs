@@ -106,7 +106,7 @@ namespace PAYROLL.UI
                 using (var area = new GraphicsPath()) 
                 {
                     area.AddPolygon(areaPts.ToArray());
-                    using (var b = new SolidBrush(Color.FromArgb(34, 59, 130, 246))) g.FillPath(b, area);
+                    using (var b = new SolidBrush(Color.FromArgb(48, Theme.GreenLight))) g.FillPath(b, area);
                 }
                 using (var line = new GraphicsPath())
                 {

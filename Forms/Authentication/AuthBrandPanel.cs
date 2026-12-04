@@ -20,7 +20,7 @@ namespace PAYROLL.UI
 
             var brand = new Label
             {
-                Text = "PAYROLL SYSTEM",
+                Text = "WORKFORCE PAYROLL",
                 Font = new Font("Segoe UI Semibold", 16f),
                 ForeColor = Color.White,
                 AutoSize = true,

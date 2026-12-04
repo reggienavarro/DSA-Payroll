@@ -40,6 +40,16 @@ namespace PAYROLL.UI
                 Width = size.Width - 28
             };
             textBox.Location = new Point(14, (size.Height - textBox.PreferredHeight) / 2);
+            textBox.Enter += (s, e) =>
+            {
+                box.BorderColor = Theme.Accent;
+                box.Invalidate();
+            };
+            textBox.Leave += (s, e) =>
+            {
+                box.BorderColor = Theme.CardBorder;
+                box.Invalidate();
+            };
             box.Controls.Add(textBox);
 
             container.Controls.Add(box);

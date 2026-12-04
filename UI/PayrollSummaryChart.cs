@@ -41,11 +41,9 @@ namespace PAYROLL.UI
             Color[] departmentColors =
             {
                 Theme.Accent,
-                Color.FromArgb(16, 185, 129),
-                Color.FromArgb(245, 158, 11),
-                Color.FromArgb(139, 92, 246),
-                Color.FromArgb(236, 72, 153),
-                Color.FromArgb(20, 184, 166)
+                Theme.GreenText,
+                Theme.GreenBright,
+                Theme.GreenLight
             };
             int hash = 0;
             foreach (char character in s) hash = (hash * 31 + character) & 0x7fffffff;
