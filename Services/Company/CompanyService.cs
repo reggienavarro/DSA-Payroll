@@ -35,8 +35,94 @@ namespace PAYROLL
         public decimal DefaultAmount;
     }
 
+    public class PayslipFormatConfig
+    {
+        public bool IncludeCompanyBenefits = true;
+        public bool IncludeOvertime = true;
+        public bool IncludeRegularHoliday = true;
+        public bool IncludeSpecialHoliday = true;
+        public bool IncludePaidLeave = true;
+        public bool IncludeAdjustment = true;
+        public bool IncludeAttendanceBonus = true;
+        public bool IncludeTenureBonus = true;
+        public bool IncludeInternalCommission = true;
+        public bool IncludeIndividualEarning = true;
+    }
+
     public static class CompanyService
     {
+        public static PayslipFormatConfig GetPayslipFormat()
+        {
+            EnsurePayslipFormatSchema();
+            using var con = new MySqlConnection(AppConfig.ConnectionString);
+            using var cmd = new MySqlCommand("SELECT * FROM PayslipFormatSettings WHERE SettingsID=1", con);
+            con.Open();
+            using var reader = cmd.ExecuteReader();
+            if (!reader.Read()) return new PayslipFormatConfig();
+            return new PayslipFormatConfig
+            {
+                IncludeCompanyBenefits = Convert.ToBoolean(reader["IncludeCompanyBenefits"]),
+                IncludeOvertime = Convert.ToBoolean(reader["IncludeOvertime"]),
+                IncludeRegularHoliday = Convert.ToBoolean(reader["IncludeRegularHoliday"]),
+                IncludeSpecialHoliday = Convert.ToBoolean(reader["IncludeSpecialHoliday"]),
+                IncludePaidLeave = Convert.ToBoolean(reader["IncludePaidLeave"]),
+                IncludeAdjustment = Convert.ToBoolean(reader["IncludeAdjustment"]),
+                IncludeAttendanceBonus = Convert.ToBoolean(reader["IncludeAttendanceBonus"]),
+                IncludeTenureBonus = Convert.ToBoolean(reader["IncludeTenureBonus"]),
+                IncludeInternalCommission = Convert.ToBoolean(reader["IncludeInternalCommission"]),
+                IncludeIndividualEarning = Convert.ToBoolean(reader["IncludeIndividualEarning"])
+            };
+        }
+
+        public static void SavePayslipFormat(PayslipFormatConfig format)
+        {
+            EnsurePayslipFormatSchema();
+            using var con = new MySqlConnection(AppConfig.ConnectionString);
+            using var cmd = new MySqlCommand(@"
+                UPDATE PayslipFormatSettings SET
+                    IncludeCompanyBenefits=@Benefits, IncludeOvertime=@Overtime,
+                    IncludeRegularHoliday=@RegularHoliday, IncludeSpecialHoliday=@SpecialHoliday,
+                    IncludePaidLeave=@PaidLeave, IncludeAdjustment=@Adjustment,
+                    IncludeAttendanceBonus=@AttendanceBonus, IncludeTenureBonus=@TenureBonus,
+                    IncludeInternalCommission=@Commission, IncludeIndividualEarning=@Individual
+                WHERE SettingsID=1", con);
+            cmd.Parameters.AddWithValue("@Benefits", format.IncludeCompanyBenefits);
+            cmd.Parameters.AddWithValue("@Overtime", format.IncludeOvertime);
+            cmd.Parameters.AddWithValue("@RegularHoliday", format.IncludeRegularHoliday);
+            cmd.Parameters.AddWithValue("@SpecialHoliday", format.IncludeSpecialHoliday);
+            cmd.Parameters.AddWithValue("@PaidLeave", format.IncludePaidLeave);
+            cmd.Parameters.AddWithValue("@Adjustment", format.IncludeAdjustment);
+            cmd.Parameters.AddWithValue("@AttendanceBonus", format.IncludeAttendanceBonus);
+            cmd.Parameters.AddWithValue("@TenureBonus", format.IncludeTenureBonus);
+            cmd.Parameters.AddWithValue("@Commission", format.IncludeInternalCommission);
+            cmd.Parameters.AddWithValue("@Individual", format.IncludeIndividualEarning);
+            con.Open();
+            cmd.ExecuteNonQuery();
+        }
+
+        private static void EnsurePayslipFormatSchema()
+        {
+            using var con = new MySqlConnection(AppConfig.ConnectionString);
+            con.Open();
+            using var table = new MySqlCommand(@"
+                CREATE TABLE IF NOT EXISTS PayslipFormatSettings (
+                    SettingsID INT NOT NULL PRIMARY KEY,
+                    IncludeCompanyBenefits TINYINT(1) NOT NULL DEFAULT 1,
+                    IncludeOvertime TINYINT(1) NOT NULL DEFAULT 1,
+                    IncludeRegularHoliday TINYINT(1) NOT NULL DEFAULT 1,
+                    IncludeSpecialHoliday TINYINT(1) NOT NULL DEFAULT 1,
+                    IncludePaidLeave TINYINT(1) NOT NULL DEFAULT 1,
+                    IncludeAdjustment TINYINT(1) NOT NULL DEFAULT 1,
+                    IncludeAttendanceBonus TINYINT(1) NOT NULL DEFAULT 1,
+                    IncludeTenureBonus TINYINT(1) NOT NULL DEFAULT 1,
+                    IncludeInternalCommission TINYINT(1) NOT NULL DEFAULT 1,
+                    IncludeIndividualEarning TINYINT(1) NOT NULL DEFAULT 1
+                )", con);
+            table.ExecuteNonQuery();
+            using var seed = new MySqlCommand("INSERT IGNORE INTO PayslipFormatSettings (SettingsID) VALUES (1)", con);
+            seed.ExecuteNonQuery();
+        }
+
         public static void EnsureBenefitsSchema()
         {
             using var con = new MySqlConnection(AppConfig.ConnectionString);

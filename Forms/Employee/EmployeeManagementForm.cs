@@ -114,7 +114,7 @@ namespace PAYROLL
                 Margin = Padding.Empty
             };
             StyleActionButton(btnAdd, "Add employee", Theme.Accent);
-            StyleActionButton(btnUpdate, "Save changes", Theme.Navy);
+            StyleActionButton(btnUpdate, "Save changes", Theme.AccentDark);
             StyleActionButton(btnClear, "Clear", Color.FromArgb(238, 241, 245));
             btnDelete.Visible = false;
             actions.Controls.Add(btnAdd);

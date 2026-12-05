@@ -8,6 +8,7 @@ namespace PAYROLL
     {
         public int PeriodDays { get; init; }
         public DateTime EffectiveFrom { get; init; }
+        public bool AutomaticReleaseEnabled { get; init; }
     }
 
     public sealed class PayrollReleaseResult
@@ -40,15 +41,21 @@ namespace PAYROLL
         {
             EnsureSchema();
             using var con = new MySqlConnection(AppConfig.ConnectionString);
-            using var cmd = new MySqlCommand(@"SELECT PeriodDays, EffectiveFrom
+            using var cmd = new MySqlCommand(@"SELECT PeriodDays, EffectiveFrom, AutomaticReleaseEnabled
                 FROM CompanyPayrollPolicy WHERE PolicyID=1", con);
             con.Open();
             using var reader = cmd.ExecuteReader();
-            if (!reader.Read()) return new PayrollReleasePolicy { PeriodDays = 15, EffectiveFrom = DateTime.Today };
+            if (!reader.Read()) return new PayrollReleasePolicy
+            {
+                PeriodDays = 15,
+                EffectiveFrom = DateTime.Today,
+                AutomaticReleaseEnabled = true
+            };
             return new PayrollReleasePolicy
             {
                 PeriodDays = Convert.ToInt32(reader["PeriodDays"]),
-                EffectiveFrom = Convert.ToDateTime(reader["EffectiveFrom"]).Date
+                EffectiveFrom = Convert.ToDateTime(reader["EffectiveFrom"]).Date,
+                AutomaticReleaseEnabled = Convert.ToBoolean(reader["AutomaticReleaseEnabled"])
             };
         }
 
@@ -70,6 +77,9 @@ namespace PAYROLL
         }
 
         public static void SavePolicy(int periodDays)
+            => SavePolicy(periodDays, GetPolicy().AutomaticReleaseEnabled);
+
+        public static void SavePolicy(int periodDays, bool automaticReleaseEnabled)
         {
             if (periodDays is not (7 or 15 or 30))
                 throw new ArgumentOutOfRangeException(nameof(periodDays), "Choose 7, 15, or 30 days.");
@@ -79,9 +89,11 @@ namespace PAYROLL
             con.Open();
             using var cmd = new MySqlCommand(@"UPDATE CompanyPayrollPolicy
                 SET EffectiveFrom=IF(PeriodDays=@PeriodDays, EffectiveFrom, CURRENT_DATE()),
-                    PeriodDays=@PeriodDays, UpdatedAt=CURRENT_TIMESTAMP
+                    PeriodDays=@PeriodDays, AutomaticReleaseEnabled=@AutomaticReleaseEnabled,
+                    UpdatedAt=CURRENT_TIMESTAMP
                 WHERE PolicyID=1", con);
             cmd.Parameters.AddWithValue("@PeriodDays", periodDays);
+            cmd.Parameters.AddWithValue("@AutomaticReleaseEnabled", automaticReleaseEnabled);
             cmd.ExecuteNonQuery();
         }
 
@@ -89,9 +101,11 @@ namespace PAYROLL
         {
             EnsureSchema();
             var policy = GetPolicy();
+            var result = new PayrollReleaseResult();
+            if (!policy.AutomaticReleaseEnabled) return result;
             DateTime today = (asOfDate ?? DateTime.Today).Date;
             List<PayrollPeriod> periods = GetCompletedPeriods(policy, today);
-            var result = new PayrollReleaseResult { PeriodsChecked = periods.Count };
+            result = new PayrollReleaseResult { PeriodsChecked = periods.Count };
             if (periods.Count == 0) return result;
 
             CompanyService.EnsureDepartmentSchema();
@@ -99,6 +113,7 @@ namespace PAYROLL
             CompanyService.EnsureBenefitsSchema();
             List<PayrollEmployee> employees = LoadActiveEmployees();
             List<CompanyBenefit> benefits = CompanyService.ListBenefits();
+            PayslipFormatConfig format = CompanyService.GetPayslipFormat();
 
             foreach (var period in periods)
             foreach (var employee in employees)
@@ -119,7 +134,7 @@ namespace PAYROLL
                     decimal daysWorked = summary.RegularHours / 8m;
                     if (daysWorked <= 0 && paidLeaveDays <= 0) continue;
 
-                    var payslip = BuildPayslip(employee, period, summary, paidLeaveDays, benefits, policy.PeriodDays);
+                    var payslip = BuildPayslip(employee, period, summary, paidLeaveDays, benefits, policy.PeriodDays, format);
                     int createdId;
                     using (var con = new MySqlConnection(AppConfig.ConnectionString))
                     {
@@ -172,7 +187,8 @@ namespace PAYROLL
         }
 
         private static Payslip BuildPayslip(PayrollEmployee employee, PayrollPeriod period,
-            AttendanceSummary summary, decimal paidLeaveDays, List<CompanyBenefit> benefits, int periodDays)
+            AttendanceSummary summary, decimal paidLeaveDays, List<CompanyBenefit> benefits, int periodDays,
+            PayslipFormatConfig format)
         {
             decimal hourlyRate = employee.HourlyRate;
             decimal dailyRate = hourlyRate * 8m;
@@ -194,10 +210,10 @@ namespace PAYROLL
                 NoOfDays = summary.RegularHours / 8m,
                 HourlyRate = hourlyRate,
                 BasicPay = hourlyRate * summary.RegularHours,
-                TotalOtPay = summary.ApprovedOvertimeHours * hourlyRate * 1.25m,
-                RegHolPayPrem = summary.RegularHolidayDays * dailyRate,
-                SpHolPayPrem = summary.SpecialHolidayDays * dailyRate * 0.3m,
-                LeaveWithPay = paidLeaveDays * dailyRate,
+                TotalOtPay = format.IncludeOvertime ? summary.ApprovedOvertimeHours * hourlyRate * 1.25m : 0m,
+                RegHolPayPrem = format.IncludeRegularHoliday ? summary.RegularHolidayDays * dailyRate : 0m,
+                SpHolPayPrem = format.IncludeSpecialHoliday ? summary.SpecialHolidayDays * dailyRate * 0.3m : 0m,
+                LeaveWithPay = format.IncludePaidLeave ? paidLeaveDays * dailyRate : 0m,
                 LateUtOb = summary.OverbreakMinutes * hourlyRate / 60m,
                 SssContribution = Math.Round(contributions.sss * contributionShare, 2),
                 PhilHealthContribution = Math.Round(contributions.philHealth * contributionShare, 2),
@@ -205,12 +221,13 @@ namespace PAYROLL
                 Absences = 0m,
                 Loans = 0m
             };
-            foreach (var benefit in benefits)
-                payslip.Benefits.Add(new PayslipBenefitItem
-                {
-                    BenefitName = benefit.BenefitName,
-                    Amount = benefit.DefaultAmount
-                });
+            if (format.IncludeCompanyBenefits)
+                foreach (var benefit in benefits)
+                    payslip.Benefits.Add(new PayslipBenefitItem
+                    {
+                        BenefitName = benefit.BenefitName,
+                        Amount = benefit.DefaultAmount
+                    });
             return payslip;
         }
 
@@ -360,8 +377,10 @@ namespace PAYROLL
                 PolicyID TINYINT NOT NULL PRIMARY KEY,
                 PeriodDays TINYINT NOT NULL DEFAULT 15,
                 EffectiveFrom DATE NOT NULL,
+                AutomaticReleaseEnabled BOOLEAN NOT NULL DEFAULT TRUE,
                 UpdatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             )", con)) policy.ExecuteNonQuery();
+            EnsureColumn(con, "AutomaticReleaseEnabled", "BOOLEAN NOT NULL DEFAULT TRUE");
             using (var seed = new MySqlCommand(@"INSERT IGNORE INTO CompanyPayrollPolicy
                 (PolicyID, PeriodDays, EffectiveFrom) VALUES (1, 15, CURRENT_DATE())", con)) seed.ExecuteNonQuery();
             using (var items = new MySqlCommand(@"CREATE TABLE IF NOT EXISTS PayrollAutoReleaseItems (
@@ -374,6 +393,17 @@ namespace PAYROLL
                 CreatedAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE KEY UX_PayrollAutoReleaseItem (EmployeeID, CutoffStart, CutoffEnd)
             )", con)) items.ExecuteNonQuery();
+        }
+
+        private static void EnsureColumn(MySqlConnection con, string column, string definition)
+        {
+            using var check = new MySqlCommand(@"SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='CompanyPayrollPolicy' AND COLUMN_NAME=@Column", con);
+            check.Parameters.AddWithValue("@Column", column);
+            if (Convert.ToInt32(check.ExecuteScalar()) != 0) return;
+
+            using var alter = new MySqlCommand($"ALTER TABLE CompanyPayrollPolicy ADD COLUMN {column} {definition}", con);
+            alter.ExecuteNonQuery();
         }
     }
 }

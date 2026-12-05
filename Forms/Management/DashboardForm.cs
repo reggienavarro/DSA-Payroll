@@ -1186,7 +1186,7 @@ namespace PAYROLL
             {
                 var g = e.Graphics;
                 g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using (var b = new SolidBrush(Theme.Navy)) g.FillEllipse(b, 0, 2, 36, 36);
+                using (var b = new SolidBrush(Theme.AccentDark)) g.FillEllipse(b, 0, 2, 36, 36);
                 TextRenderer.DrawText(g, Initials(UserName), Theme.SmallBold, new Rectangle(0, 2, 36, 36),
                     Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 TextRenderer.DrawText(g, UserName, Theme.BodyBold, new Rectangle(44, 2, Width - 64, 36),

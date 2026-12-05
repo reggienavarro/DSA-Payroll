@@ -146,7 +146,7 @@ namespace PAYROLL.UI
                 if (rect.Top < 50) rect.Y = pt.Y + 14;
                 using (var path = Gfx.Round(rect, 8))
                 {
-                    using (var b = new SolidBrush(Theme.Navy)) g.FillPath(b, path);
+                    using (var b = new SolidBrush(Theme.AccentDark)) g.FillPath(b, path);
                     TextRenderer.DrawText(g, tip, Theme.SmallBold, Rectangle.Round(rect), Color.White,
                         TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 }

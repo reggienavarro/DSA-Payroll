@@ -17,6 +17,7 @@ namespace PAYROLL
         private readonly Dictionary<string, TextBox> fields = new();
         private readonly List<CompanyBenefit> companyBenefits = new();
         private readonly int? preselectEmployeeId;
+        private PayslipFormatConfig payslipFormat = new();
 
         private ComboBox employeeCombo = null!;
         private ComboBox periodTypeCombo = null!;
@@ -61,24 +62,29 @@ namespace PAYROLL
                 MessageBox.Show("Could not load company benefits: " + ex.Message,
                     "Company Benefits", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+            try { payslipFormat = CompanyService.GetPayslipFormat(); }
+            catch { payslipFormat = new PayslipFormatConfig(); }
             try { selectedPeriodDays = PayrollScheduleService.GetPolicy().PeriodDays; }
             catch { selectedPeriodDays = 15; }
 
             int y = 20;
             BuildHeaderCard(content, ref y, defaults.DefaultHourlyRate);
 
-            BuildBenefitSection(content, ref y);
+            if (payslipFormat.IncludeCompanyBenefits)
+                BuildBenefitSection(content, ref y);
+            if (payslipFormat.IncludeIndividualEarning)
+                BuildIndividualEarningSection(content, ref y);
 
-            BuildSection(content, ref y, "EARNINGS",
-                new[]
-                {
-                    ("totalOtPay", "Total OT Pay", 0m),
-                    ("regHolPayPrem", "Regular Holidays", 0m),
-                    ("spHolPayPrem", "Special Holidays", 0m),
-                    ("leaveWithPay", "Leave With Pay", 0m),
-                    ("adjustment", "Adjustment", 0m),
-                }, out var totalRow, "TOTAL");
-            totalValue = totalRow;
+            var earningRows = new List<(string key, string label, decimal defaultValue)>();
+            if (payslipFormat.IncludeOvertime) earningRows.Add(("totalOtPay", "Total OT Pay", 0m));
+            if (payslipFormat.IncludeRegularHoliday) earningRows.Add(("regHolPayPrem", "Regular Holidays", 0m));
+            if (payslipFormat.IncludeSpecialHoliday) earningRows.Add(("spHolPayPrem", "Special Holidays", 0m));
+            if (payslipFormat.IncludePaidLeave) earningRows.Add(("leaveWithPay", "Leave With Pay", 0m));
+            if (payslipFormat.IncludeAdjustment) earningRows.Add(("adjustment", "Adjustment", 0m));
+            if (earningRows.Count > 0)
+                BuildSection(content, ref y, "EARNINGS", earningRows.ToArray(), out totalValue, "TOTAL");
+            else
+                totalValue = AddHighlightRow(content, ref y, "TOTAL");
 
             BuildSection(content, ref y, "DEDUCTIONS",
                 new[]
@@ -92,20 +98,20 @@ namespace PAYROLL
 
             netPayValue = AddHighlightRow(content, ref y, "NET PAY");
 
-            BuildSection(content, ref y, "BONUSES",
-                new[]
-                {
-                    ("attendanceBonus", "Attendance Bonus", 0m),
-                    ("tenureBonus", "Tenure Bonus", 0m),
-                    ("internalCommission", "Internal Commission", 0m),
-                }, out var totalBonusRow, "TOTAL BONUS");
-            totalBonusValue = totalBonusRow;
+            var bonusRows = new List<(string key, string label, decimal defaultValue)>();
+            if (payslipFormat.IncludeAttendanceBonus) bonusRows.Add(("attendanceBonus", "Attendance Bonus", 0m));
+            if (payslipFormat.IncludeTenureBonus) bonusRows.Add(("tenureBonus", "Tenure Bonus", 0m));
+            if (payslipFormat.IncludeInternalCommission) bonusRows.Add(("internalCommission", "Internal Commission", 0m));
+            if (bonusRows.Count > 0)
+                BuildSection(content, ref y, "BONUSES", bonusRows.ToArray(), out totalBonusValue, "TOTAL BONUS");
+            else
+                totalBonusValue = AddHighlightRow(content, ref y, "TOTAL BONUS");
 
             totalReceivableValue = AddHighlightRow(content, ref y, "TOTAL AMOUNT RECEIVABLE", big: true);
 
             foreach (string key in new[]
                 { "noOfDays", "hourlyRate", "totalOtPay", "regHolPayPrem", "spHolPayPrem", "leaveWithPay", "lateUtOb", "sss", "philHealth", "hmdf" })
-                fields[key].ReadOnly = true;
+                if (fields.TryGetValue(key, out var field)) field.ReadOnly = true;
 
             var btnSave = new ModernButton
             {
@@ -263,11 +269,11 @@ namespace PAYROLL
                 decimal dailyRate = hourlyRate * 8m;
                 decimal paidLeaveDays = LeaveService.GetPaidWorkdays(item.Id, cutoffStart.Value, cutoffEnd.Value);
                 fields["noOfDays"].Text = (summary.RegularHours / 8m).ToString("0.##");
-                fields["regHolPayPrem"].Text = (summary.RegularHolidayDays * dailyRate).ToString("0.00");
-                fields["spHolPayPrem"].Text = (summary.SpecialHolidayDays * dailyRate * 0.3m).ToString("0.00");
-                fields["totalOtPay"].Text = (summary.ApprovedOvertimeHours * hourlyRate * 1.25m).ToString("0.00");
-                fields["leaveWithPay"].Text = (paidLeaveDays * dailyRate).ToString("0.00");
-                fields["lateUtOb"].Text = (summary.OverbreakMinutes * hourlyRate / 60m).ToString("0.00");
+                SetCalculatedField("regHolPayPrem", summary.RegularHolidayDays * dailyRate);
+                SetCalculatedField("spHolPayPrem", summary.SpecialHolidayDays * dailyRate * 0.3m);
+                SetCalculatedField("totalOtPay", summary.ApprovedOvertimeHours * hourlyRate * 1.25m);
+                SetCalculatedField("leaveWithPay", paidLeaveDays * dailyRate);
+                SetCalculatedField("lateUtOb", summary.OverbreakMinutes * hourlyRate / 60m);
 
                 decimal monthlySalary = DeductionsCalculator.MonthlySalaryFromHourlyRate(hourlyRate);
                 var contributions = DeductionsCalculator.Compute(monthlySalary);
@@ -277,9 +283,9 @@ namespace PAYROLL
                     15 => 0.5m,
                     _ => 1m
                 };
-                fields["sss"].Text = Math.Round(contributions.sss * contributionShare, 2).ToString("0.00");
-                fields["philHealth"].Text = Math.Round(contributions.philHealth * contributionShare, 2).ToString("0.00");
-                fields["hmdf"].Text = Math.Round(contributions.pagIbig * contributionShare, 2).ToString("0.00");
+                SetCalculatedField("sss", Math.Round(contributions.sss * contributionShare, 2));
+                SetCalculatedField("philHealth", Math.Round(contributions.philHealth * contributionShare, 2));
+                SetCalculatedField("hmdf", Math.Round(contributions.pagIbig * contributionShare, 2));
                 RecomputeBasicPay();
             }
             catch (Exception ex)
@@ -396,18 +402,69 @@ namespace PAYROLL
 
         private static string BenefitFieldKey(int benefitId) => "companyBenefit_" + benefitId;
 
+        private void SetCalculatedField(string key, decimal value)
+        {
+            if (fields.TryGetValue(key, out var field))
+                field.Text = value.ToString("0.00");
+        }
+
+        private void BuildIndividualEarningSection(Panel content, ref int y)
+        {
+            var header = new Label
+            {
+                Text = "INDIVIDUAL EARNING", Font = Theme.BodyBold, ForeColor = Theme.Accent,
+                AutoSize = true, Location = new Point(20, y), BackColor = Theme.Bg
+            };
+            content.Controls.Add(header);
+            y += 26;
+
+            var card = new RoundedPanel
+            {
+                Location = new Point(20, y), Size = new Size(560, 82), SurroundColor = Theme.Bg
+            };
+            var note = new Label
+            {
+                Text = "For one employee only — for example, site incentive or project bonus.",
+                Font = Theme.Small, ForeColor = Theme.TextGray, AutoSize = true,
+                Location = new Point(16, 10), BackColor = Color.White
+            };
+            var name = new TextBox
+            {
+                Location = new Point(16, 35), Width = 330, PlaceholderText = "Earning description", Font = Theme.Body
+            };
+            var amount = new TextBox
+            {
+                Location = new Point(440, 35), Width = 104, Text = "0.00",
+                TextAlign = HorizontalAlignment.Right, Font = Theme.Body, BorderStyle = BorderStyle.FixedSingle
+            };
+            var peso = new Label
+            {
+                Text = "₱", Font = Theme.Body, ForeColor = Theme.TextGray, AutoSize = true,
+                Location = new Point(420, 39), BackColor = Color.White
+            };
+            amount.TextChanged += (s, e) => RecomputeAll();
+            fields["individualEarningName"] = name;
+            fields["individualEarningAmount"] = amount;
+            card.Controls.Add(note);
+            card.Controls.Add(name);
+            card.Controls.Add(peso);
+            card.Controls.Add(amount);
+            content.Controls.Add(card);
+            y += card.Height + 10;
+        }
+
         private Label AddHighlightRow(Panel content, ref int y, string label, bool big = false)
         {
-            var bg = new Panel { Location = new Point(20, y), Size = new Size(560, big ? 48 : 36), BackColor = Theme.Navy };
+            var bg = new Panel { Location = new Point(20, y), Size = new Size(560, big ? 48 : 36), BackColor = Theme.AccentDark };
             var lbl = new Label
             {
                 Text = label, Font = big ? new Font("Segoe UI Semibold", 12f) : Theme.BodyBold,
-                ForeColor = Color.White, AutoSize = true, Location = new Point(16, big ? 14 : 9), BackColor = Theme.Navy
+                ForeColor = Color.White, AutoSize = true, Location = new Point(16, big ? 14 : 9), BackColor = Theme.AccentDark
             };
             var val = new Label
             {
                 Text = "₱0.00", Font = big ? new Font("Segoe UI Semibold", 12f) : Theme.BodyBold,
-                ForeColor = Color.White, AutoSize = true, BackColor = Theme.Navy
+                ForeColor = Color.White, AutoSize = true, BackColor = Theme.AccentDark
             };
             bg.Controls.Add(lbl);
             bg.Controls.Add(val);
@@ -439,9 +496,11 @@ namespace PAYROLL
             if (totalValue == null) return; // still under construction
 
             decimal total = ParseField("basicPay") + ParseField("totalOtPay") +
-                ParseField("regHolPayPrem") + ParseField("spHolPayPrem") + ParseField("leaveWithPay") + ParseField("adjustment");
-            foreach (var benefit in companyBenefits)
-                total += ParseField(BenefitFieldKey(benefit.BenefitId));
+                ParseField("regHolPayPrem") + ParseField("spHolPayPrem") + ParseField("leaveWithPay") + ParseField("adjustment") +
+                ParseField("individualEarningAmount");
+            if (payslipFormat.IncludeCompanyBenefits)
+                foreach (var benefit in companyBenefits)
+                    total += ParseField(BenefitFieldKey(benefit.BenefitId));
             totalValue.Text = Theme.Money(total);
 
             decimal totalDeductions = ParseField("lateUtOb") + ParseField("sss") +
@@ -507,12 +566,30 @@ namespace PAYROLL
                 TenureBonus = ParseField("tenureBonus"),
                 InternalCommission = ParseField("internalCommission"),
             };
-            foreach (var benefit in companyBenefits)
+            if (payslipFormat.IncludeCompanyBenefits)
+                foreach (var benefit in companyBenefits)
+                    p.Benefits.Add(new PayslipBenefitItem
+                    {
+                        BenefitName = benefit.BenefitName,
+                        Amount = ParseField(BenefitFieldKey(benefit.BenefitId))
+                    });
+            string individualEarningName = fields.TryGetValue("individualEarningName", out var nameField)
+                ? nameField.Text.Trim() : "";
+            decimal individualEarningAmount = ParseField("individualEarningAmount");
+            if (individualEarningAmount > 0m)
+            {
+                if (individualEarningName.Length == 0)
+                {
+                    MessageBox.Show("Enter a description for the individual earning.", "Missing Info",
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
                 p.Benefits.Add(new PayslipBenefitItem
                 {
-                    BenefitName = benefit.BenefitName,
-                    Amount = ParseField(BenefitFieldKey(benefit.BenefitId))
+                    BenefitName = individualEarningName,
+                    Amount = individualEarningAmount
                 });
+            }
 
             try
             {

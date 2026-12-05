@@ -43,7 +43,7 @@ namespace PAYROLL
             b.AppendLine($"Cutoff:     {payslip.CutoffStart:MMM d, yyyy} - {payslip.CutoffEnd:MMM d, yyyy}");
             b.AppendLine($"Generated:  {payslip.CreatedAt:MMM d, yyyy h:mm tt}");
             b.AppendLine(new string('-', 68));
-            Add(b, "Basic Pay", payslip.BasicPay);
+            Add(b, "Basic Pay", payslip.BasicPay, alwaysShow: true);
             Add(b, "Night Differential", payslip.NdPayPrem);
             Add(b, "Rice Allowance", payslip.RiceAllowance);
             Add(b, "Daily Meal", payslip.DailyMeal);
@@ -56,7 +56,7 @@ namespace PAYROLL
             Add(b, "Special Holiday", payslip.SpHolPayPrem);
             Add(b, "Leave With Pay", payslip.LeaveWithPay);
             Add(b, "Adjustment", payslip.Adjustment);
-            Add(b, "TOTAL EARNINGS", payslip.Total);
+            Add(b, "TOTAL EARNINGS", payslip.Total, alwaysShow: true);
             b.AppendLine();
             Add(b, "Absences", payslip.Absences);
             Add(b, "Late / Undertime / Overbreak", payslip.LateUtOb);
@@ -64,8 +64,8 @@ namespace PAYROLL
             Add(b, "PhilHealth", payslip.PhilHealthContribution);
             Add(b, "HMDF", payslip.HmdfContribution);
             Add(b, "Loans", payslip.Loans);
-            Add(b, "TOTAL DEDUCTIONS", payslip.TotalDeductions);
-            Add(b, "NET PAY", payslip.NetPay);
+            Add(b, "TOTAL DEDUCTIONS", payslip.TotalDeductions, alwaysShow: true);
+            Add(b, "NET PAY", payslip.NetPay, alwaysShow: true);
             b.AppendLine();
             Add(b, "Attendance Bonus", payslip.AttendanceBonus);
             Add(b, "Tenure Bonus", payslip.TenureBonus);
@@ -75,12 +75,15 @@ namespace PAYROLL
             if (payslip.Account != 0m) Add(b, "Account", payslip.Account);
             Add(b, "Incentives", payslip.Incentives);
             Add(b, "Internal Commission", payslip.InternalCommission);
-            Add(b, "TOTAL AMOUNT RECEIVABLE", payslip.TotalAmountReceivable);
+            Add(b, "TOTAL AMOUNT RECEIVABLE", payslip.TotalAmountReceivable, alwaysShow: true);
             return b.ToString();
         }
 
-        private static void Add(StringBuilder b, string label, decimal amount) =>
+        private static void Add(StringBuilder b, string label, decimal amount, bool alwaysShow = false)
+        {
+            if (!alwaysShow && amount == 0m) return;
             b.AppendLine($"{label,-35} {amount,15:N2}");
+        }
 
         private void Print_Click(object? sender, EventArgs e)
         {

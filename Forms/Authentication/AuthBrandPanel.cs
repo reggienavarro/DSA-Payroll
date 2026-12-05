@@ -22,7 +22,7 @@ namespace PAYROLL.UI
             {
                 Text = "WORKFORCE PAYROLL",
                 Font = new Font("Segoe UI Semibold", 16f),
-                ForeColor = Color.White,
+                ForeColor = Theme.TextDark,
                 AutoSize = true,
                 Location = new Point(48, 130),
                 BackColor = Theme.Navy
@@ -57,7 +57,7 @@ namespace PAYROLL.UI
                 {
                     Text = f.text,
                     Font = Theme.Body,
-                    ForeColor = Color.FromArgb(226, 232, 240),
+                    ForeColor = Theme.TextGray,
                     Location = new Point(92, fy + 6),
                     Size = new Size(260, 40),
                     BackColor = Theme.Navy

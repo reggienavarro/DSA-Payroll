@@ -129,7 +129,7 @@ namespace PAYROLL
             profile.Paint += (s, e) =>
             {
                 e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using (var b = new SolidBrush(Theme.Navy)) e.Graphics.FillEllipse(b, 0, 2, 36, 36);
+                using (var b = new SolidBrush(Theme.AccentDark)) e.Graphics.FillEllipse(b, 0, 2, 36, 36);
                 TextRenderer.DrawText(e.Graphics, Initials(username), Theme.SmallBold,
                     new Rectangle(0, 2, 36, 36), Color.White,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);

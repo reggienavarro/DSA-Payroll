@@ -15,6 +15,7 @@ namespace PAYROLL
     {
         private TextBox hourlyRateBox = null!, benefitNameBox = null!, benefitAmountBox = null!;
         private ComboBox payrollFrequencyCombo = null!;
+        private ComboBox payrollModeCombo = null!;
         private Label payrollPolicyStatus = null!;
         private DataGridView benefitsGrid = null!;
         private DataGridView calendarEventsGrid = null!;
@@ -31,6 +32,7 @@ namespace PAYROLL
         private readonly bool attendanceOnly;
         private readonly int? attendanceDepartmentScopeId;
         private Label myAttendanceStatusLabel = null!;
+        private readonly Dictionary<string, CheckBox> payslipFormatChecks = new();
 
         public CompanyPanel(int? signedInEmployeeId = null, bool attendanceOnly = false,
             int? attendanceDepartmentScopeId = null)
@@ -45,6 +47,7 @@ namespace PAYROLL
             if (!attendanceOnly)
             {
                 companyTabs.TabPages.Add(BuildBenefitsTab());
+                companyTabs.TabPages.Add(BuildPayslipFormatTab());
                 companyTabs.TabPages.Add(BuildPayrollPolicyTab());
             }
             companyTabs.TabPages.Add(BuildCalendarTab());
@@ -67,6 +70,7 @@ namespace PAYROLL
                 return;
             }
             LoadBenefits();
+            LoadPayslipFormat();
             LoadPayrollPolicy();
             LoadCalendar();
             LoadDepartments();
@@ -76,6 +80,122 @@ namespace PAYROLL
         {
             if (disposing) calendarRefreshTimer.Dispose();
             base.Dispose(disposing);
+        }
+
+        private TabPage BuildPayslipFormatTab()
+        {
+            var page = new TabPage("Payslip Format") { BackColor = Theme.Bg, Padding = new Padding(20) };
+            var heading = new Label
+            {
+                Text = "Payslip format", Font = Theme.H2, ForeColor = Theme.TextDark,
+                Dock = DockStyle.Top, Height = 38, BackColor = Theme.Bg
+            };
+            var note = new Label
+            {
+                Text = "Choose the optional items your company uses. Basic pay and statutory deductions remain included for accurate payroll records.",
+                Font = Theme.Small, ForeColor = Theme.TextGray, Dock = DockStyle.Top, Height = 38, BackColor = Theme.Bg
+            };
+            var checklist = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top, Height = 210, FlowDirection = FlowDirection.TopDown,
+                WrapContents = true, BackColor = Color.White, Padding = new Padding(16)
+            };
+            AddFormatCheck(checklist, "companyBenefits", "Company benefits for all employees");
+            AddFormatCheck(checklist, "overtime", "Overtime pay");
+            AddFormatCheck(checklist, "regularHoliday", "Regular holiday pay");
+            AddFormatCheck(checklist, "specialHoliday", "Special holiday pay");
+            AddFormatCheck(checklist, "paidLeave", "Paid leave");
+            AddFormatCheck(checklist, "adjustment", "Payroll adjustment");
+            AddFormatCheck(checklist, "attendanceBonus", "Attendance bonus");
+            AddFormatCheck(checklist, "tenureBonus", "Tenure bonus");
+            AddFormatCheck(checklist, "commission", "Internal commission");
+            AddFormatCheck(checklist, "individualEarning", "Individual employee earning / incentive");
+
+            var individualNote = new Label
+            {
+                Text = "Individual earning is for one employee only, such as a site incentive or performance incentive. It does not become a company-wide default.",
+                Font = Theme.Small, ForeColor = Theme.TextGray, Dock = DockStyle.Top, Height = 42,
+                Padding = new Padding(0, 10, 0, 0), BackColor = Theme.Bg
+            };
+            var save = new ModernButton
+            {
+                Text = "Save Payslip Format", Dock = DockStyle.Top, Height = 38,
+                Size = new Size(190, 38), SurroundColor = Theme.Bg
+            };
+            save.Click += (s, e) => SavePayslipFormat();
+            var actionBar = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.Bg };
+            save.Location = new Point(0, 5);
+            actionBar.Controls.Add(save);
+
+            page.Controls.Add(actionBar);
+            page.Controls.Add(individualNote);
+            page.Controls.Add(checklist);
+            page.Controls.Add(note);
+            page.Controls.Add(heading);
+            return page;
+        }
+
+        private void AddFormatCheck(FlowLayoutPanel parent, string key, string text)
+        {
+            var check = new CheckBox
+            {
+                Text = text, AutoSize = false, Size = new Size(330, 30),
+                Font = Theme.Body, ForeColor = Theme.TextDark, BackColor = Color.White,
+                Margin = new Padding(4, 2, 12, 2)
+            };
+            payslipFormatChecks[key] = check;
+            parent.Controls.Add(check);
+        }
+
+        private void LoadPayslipFormat()
+        {
+            if (payslipFormatChecks.Count == 0) return;
+            try
+            {
+                var format = CompanyService.GetPayslipFormat();
+                payslipFormatChecks["companyBenefits"].Checked = format.IncludeCompanyBenefits;
+                payslipFormatChecks["overtime"].Checked = format.IncludeOvertime;
+                payslipFormatChecks["regularHoliday"].Checked = format.IncludeRegularHoliday;
+                payslipFormatChecks["specialHoliday"].Checked = format.IncludeSpecialHoliday;
+                payslipFormatChecks["paidLeave"].Checked = format.IncludePaidLeave;
+                payslipFormatChecks["adjustment"].Checked = format.IncludeAdjustment;
+                payslipFormatChecks["attendanceBonus"].Checked = format.IncludeAttendanceBonus;
+                payslipFormatChecks["tenureBonus"].Checked = format.IncludeTenureBonus;
+                payslipFormatChecks["commission"].Checked = format.IncludeInternalCommission;
+                payslipFormatChecks["individualEarning"].Checked = format.IncludeIndividualEarning;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not load the payslip format: " + ex.Message, "Payslip Format",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void SavePayslipFormat()
+        {
+            try
+            {
+                CompanyService.SavePayslipFormat(new PayslipFormatConfig
+                {
+                    IncludeCompanyBenefits = payslipFormatChecks["companyBenefits"].Checked,
+                    IncludeOvertime = payslipFormatChecks["overtime"].Checked,
+                    IncludeRegularHoliday = payslipFormatChecks["regularHoliday"].Checked,
+                    IncludeSpecialHoliday = payslipFormatChecks["specialHoliday"].Checked,
+                    IncludePaidLeave = payslipFormatChecks["paidLeave"].Checked,
+                    IncludeAdjustment = payslipFormatChecks["adjustment"].Checked,
+                    IncludeAttendanceBonus = payslipFormatChecks["attendanceBonus"].Checked,
+                    IncludeTenureBonus = payslipFormatChecks["tenureBonus"].Checked,
+                    IncludeInternalCommission = payslipFormatChecks["commission"].Checked,
+                    IncludeIndividualEarning = payslipFormatChecks["individualEarning"].Checked
+                });
+                MessageBox.Show("Payslip format saved. It applies when generating new payslips; existing payslips are preserved.",
+                    "Payslip Format", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not save the payslip format: " + ex.Message, "Payslip Format",
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
         }
 
         private TabPage BuildPayrollPolicyTab()
@@ -88,16 +208,16 @@ namespace PAYROLL
             };
             var explanation = new Label
             {
-                Text = "Weekly cutoffs run Monday–Sunday; semi-monthly cutoffs run 1–15 and 16–month-end; monthly cutoffs use the calendar month. Payslips release after the cutoff ends. Automatic release checks while management is signed in and catches up next time the app opens.",
+                Text = "Choose the regular payroll frequency and whether payslips release automatically after each cutoff or wait for manual review.",
                 Font = Theme.Small, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
-                Height = 68, BackColor = Theme.Bg
+                Height = 42, BackColor = Theme.Bg
             };
-            var choices = new Panel { Dock = DockStyle.Top, Height = 94, BackColor = Theme.Bg };
-            var label = new Label
+            var choices = new Panel { Dock = DockStyle.Top, Height = 138, BackColor = Theme.Bg };
+            choices.Controls.Add(new Label
             {
                 Text = "Company release frequency", Font = Theme.BodyBold, ForeColor = Theme.TextDark,
                 Location = new Point(0, 5), Size = new Size(250, 24), BackColor = Theme.Bg
-            };
+            });
             payrollFrequencyCombo = new ComboBox
             {
                 Location = new Point(0, 34), Width = 340, DropDownStyle = ComboBoxStyle.DropDownList,
@@ -106,21 +226,32 @@ namespace PAYROLL
             payrollFrequencyCombo.Items.Add(new PayrollPeriodOption(7, "Every 7 days (weekly)"));
             payrollFrequencyCombo.Items.Add(new PayrollPeriodOption(15, "Every 15 days (semi-monthly: 1–15 / 16–end)"));
             payrollFrequencyCombo.Items.Add(new PayrollPeriodOption(30, "Every 1 month (calendar month)"));
+            choices.Controls.Add(new Label
+            {
+                Text = "Payroll processing mode", Font = Theme.BodyBold, ForeColor = Theme.TextDark,
+                Location = new Point(0, 70), Size = new Size(260, 24), BackColor = Theme.Bg
+            });
+            payrollModeCombo = new ComboBox
+            {
+                Location = new Point(0, 99), Width = 340, DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = Theme.Body
+            };
+            payrollModeCombo.Items.Add(new PayrollModeOption(true, "Automatic release after cutoff"));
+            payrollModeCombo.Items.Add(new PayrollModeOption(false, "Manual review and release"));
             var save = new ModernButton
             {
-                Text = "Save Payroll Policy", Location = new Point(355, 31), Size = new Size(190, 38),
+                Text = "Save Payroll Policy", Location = new Point(355, 96), Size = new Size(190, 38),
                 SurroundColor = Theme.Bg
             };
             save.Click += (s, e) => SavePayrollPolicy();
-            choices.Controls.Add(label);
-            choices.Controls.Add(payrollFrequencyCombo);
-            choices.Controls.Add(save);
-
             payrollPolicyStatus = new Label
             {
                 Text = "", Font = Theme.Small, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
-                Height = 36, BackColor = Theme.Bg
+                Height = 48, BackColor = Theme.Bg
             };
+            choices.Controls.Add(payrollFrequencyCombo);
+            choices.Controls.Add(payrollModeCombo);
+            choices.Controls.Add(save);
             page.Controls.Add(payrollPolicyStatus);
             page.Controls.Add(choices);
             page.Controls.Add(explanation);
@@ -137,7 +268,11 @@ namespace PAYROLL
                 for (int i = 0; i < payrollFrequencyCombo.Items.Count; i++)
                     if (payrollFrequencyCombo.Items[i] is PayrollPeriodOption option && option.Days == policy.PeriodDays)
                         payrollFrequencyCombo.SelectedIndex = i;
-                payrollPolicyStatus.Text = $"Current policy is effective from {policy.EffectiveFrom:MMMM d, yyyy}. Changing the frequency starts with the next complete cutoff; existing payslips are not changed.";
+                for (int i = 0; i < payrollModeCombo.Items.Count; i++)
+                    if (payrollModeCombo.Items[i] is PayrollModeOption option && option.Automatic == policy.AutomaticReleaseEnabled)
+                        payrollModeCombo.SelectedIndex = i;
+                string mode = policy.AutomaticReleaseEnabled ? "Automatic release" : "Manual review";
+                payrollPolicyStatus.Text = $"Current mode: {mode}. Policy is effective from {policy.EffectiveFrom:MMMM d, yyyy}. Changing the frequency starts with the next complete cutoff; existing payslips are not changed.";
             }
             catch (Exception ex)
             {
@@ -148,12 +283,13 @@ namespace PAYROLL
 
         private void SavePayrollPolicy()
         {
-            if (payrollFrequencyCombo.SelectedItem is not PayrollPeriodOption option) return;
+            if (payrollFrequencyCombo.SelectedItem is not PayrollPeriodOption option ||
+                payrollModeCombo.SelectedItem is not PayrollModeOption mode) return;
             try
             {
-                PayrollScheduleService.SavePolicy(option.Days);
+                PayrollScheduleService.SavePolicy(option.Days, mode.Automatic);
                 LoadPayrollPolicy();
-                MessageBox.Show("Payroll release policy saved. It applies to the next complete cutoff; existing payslips stay unchanged.",
+                MessageBox.Show("Payroll release policy saved. Automatic mode will release completed cutoffs; manual mode pauses automatic release so staff can review and generate payslips themselves.",
                     "Payroll Policy", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             catch (Exception ex)
@@ -168,6 +304,14 @@ namespace PAYROLL
             public int Days { get; }
             private readonly string label;
             public PayrollPeriodOption(int days, string label) { Days = days; this.label = label; }
+            public override string ToString() => label;
+        }
+
+        private sealed class PayrollModeOption
+        {
+            public bool Automatic { get; }
+            private readonly string label;
+            public PayrollModeOption(bool automatic, string label) { Automatic = automatic; this.label = label; }
             public override string ToString() => label;
         }
 
@@ -216,7 +360,8 @@ namespace PAYROLL
             var deleteBenefit = new ModernButton
             {
                 Text = "Delete Selected Benefit", Location = new Point(0, 4), Size = new Size(205, 34),
-                SurroundColor = Theme.Bg, FillColor = Color.FromArgb(229, 231, 235)
+                SurroundColor = Theme.Bg,
+                FillColor = Color.FromArgb(229, 231, 235)
             };
             deleteBenefit.ForeColor = Theme.TextDark;
             deleteBenefit.Click += (s, e) => DeleteSelectedBenefit();
@@ -497,60 +642,123 @@ namespace PAYROLL
             var panel = new Panel
             {
                 Dock = DockStyle.Fill, BackColor = Color.White,
-                Padding = new Padding(8), Margin = new Padding(0, 8, 0, 0)
+                Padding = new Padding(16), Margin = new Padding(0, 8, 0, 0)
+            };
+            panel.Paint += (s, e) =>
+            {
+                using var border = new Pen(Theme.CardBorder);
+                e.Graphics.DrawRectangle(border, 0, 0, panel.Width - 1, panel.Height - 1);
             };
             var heading = new Label
             {
-                Text = "My attendance · Today", Location = new Point(8, 8), Size = new Size(244, 22),
-                Font = Theme.BodyBold, ForeColor = Theme.TextDark, BackColor = Color.White
+                Text = "My attendance record", Location = new Point(16, 16), Size = new Size(300, 25),
+                Font = Theme.H2, ForeColor = Theme.TextDark, BackColor = Color.White
+            };
+            var dateLabel = new Label
+            {
+                Text = "TODAY  ·  " + DateTime.Today.ToString("dddd, MMMM d, yyyy"),
+                Location = new Point(16, 43), Size = new Size(420, 20),
+                Font = Theme.SmallBold, ForeColor = Theme.AccentDark, BackColor = Color.White
+            };
+            var recordCard = new Panel
+            {
+                Location = new Point(16, 70), Size = new Size(440, 68), BackColor = Theme.AccentSoft,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             myAttendanceStatusLabel = new Label
             {
                 Text = signedInEmployeeId.HasValue
-                    ? "Loading today's attendance…"
+                    ? "Loading today's attendance record…"
                     : "This admin account is not linked to an employee record.",
-                Location = new Point(8, 32), Size = new Size(244, 36), AutoEllipsis = true,
-                Font = Theme.Small, ForeColor = Theme.TextGray, BackColor = Color.White
+                Location = new Point(12, 10), Size = new Size(430, 48),
+                AutoEllipsis = true, Font = Theme.SmallBold,
+                ForeColor = Theme.TextDark, BackColor = Theme.AccentSoft
             };
+            recordCard.Controls.Add(myAttendanceStatusLabel);
+            recordCard.Resize += (s, e) => myAttendanceStatusLabel.Width = Math.Max(0, recordCard.Width - 24);
+
             var departmentHint = new Label
             {
-                Text = "Recorded under the department on your employee profile.",
-                Location = new Point(8, 68), Size = new Size(244, 28), AutoEllipsis = true,
+                Text = "Use actual work times. Entries are saved once under your employee-profile department.",
+                Location = new Point(16, 148), Size = new Size(440, 34),
                 Font = Theme.Small, ForeColor = Theme.TextGray, BackColor = Color.White
             };
-            panel.Controls.Add(heading);
-            panel.Controls.Add(myAttendanceStatusLabel);
-            panel.Controls.Add(departmentHint);
-
-            AddAttendanceAction(panel, "TIME IN", 100, time => AttendanceService.RecordTimeIn(RequireSignedInEmployee(), time));
-            AddAttendanceAction(panel, "BREAK OUT", 140, time => AttendanceService.RecordBreakOut(RequireSignedInEmployee(), time));
-            AddAttendanceAction(panel, "BREAK IN", 180, time => RecordAdminBreakIn(time));
-            AddAttendanceAction(panel, "TIME OUT", 220, time => RecordAdminTimeOut(time));
-            if (!signedInEmployeeId.HasValue)
+            var actionsHeading = new Label
             {
-                foreach (Control control in panel.Controls)
-                    if (control is ModernButton button) button.Enabled = false;
+                Text = "RECORD TODAY'S TIME", Location = new Point(16, 190), Size = new Size(260, 20),
+                Font = Theme.SmallBold, ForeColor = Theme.TextDark, BackColor = Color.White
+            };
+            panel.Controls.Add(heading);
+            panel.Controls.Add(dateLabel);
+            panel.Controls.Add(recordCard);
+            panel.Controls.Add(departmentHint);
+            panel.Controls.Add(actionsHeading);
+
+            void LayoutAttendanceCard()
+            {
+                int contentWidth = Math.Max(0, panel.ClientSize.Width - 32);
+                recordCard.Width = contentWidth;
+                dateLabel.Width = contentWidth;
+                departmentHint.Width = contentWidth;
             }
+            panel.Resize += (s, e) => LayoutAttendanceCard();
+            LayoutAttendanceCard();
+
+            AddAttendanceAction(panel, "TIME IN", "Start of your scheduled duty", 216,
+                time => AttendanceService.RecordTimeIn(RequireSignedInEmployee(), time));
+            AddAttendanceAction(panel, "BREAK OUT", "Start break · available one hour after time in", 274,
+                time => AttendanceService.RecordBreakOut(RequireSignedInEmployee(), time));
+            AddAttendanceAction(panel, "BREAK IN", "Resume duty after your break", 332,
+                time => RecordAdminBreakIn(time));
+            AddAttendanceAction(panel, "TIME OUT", "End shift after break-in is recorded", 390,
+                time => RecordAdminTimeOut(time));
             return panel;
         }
 
-        private void AddAttendanceAction(Panel parent, string labelText, int top, Action<TimeSpan> record)
+        private void AddAttendanceAction(Panel parent, string labelText, string description, int top, Action<TimeSpan> record)
         {
+            var row = new Panel
+            {
+                Location = new Point(16, top), Size = new Size(440, 50), BackColor = Color.White,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left
+            };
             var label = new Label
             {
-                Text = labelText, Location = new Point(8, top + 8), Size = new Size(60, 20),
-                Font = Theme.SmallBold, ForeColor = Theme.TextGray, BackColor = Color.White
+                Text = labelText, Location = new Point(0, 2), Size = new Size(205, 20),
+                Font = Theme.SmallBold, ForeColor = Theme.TextDark, BackColor = Color.White
+            };
+            var detail = new Label
+            {
+                Text = description, Location = new Point(0, 23), Size = new Size(205, 20),
+                AutoEllipsis = true, Font = Theme.Small, ForeColor = Theme.TextGray, BackColor = Color.White
             };
             var time = new DateTimePicker
             {
-                Location = new Point(68, top + 2), Width = 112, Height = 28,
-                Format = DateTimePickerFormat.Time, ShowUpDown = true, Value = DateTime.Now
+                Width = 132, Height = 32, Format = DateTimePickerFormat.Time,
+                ShowUpDown = true, Value = DateTime.Now, Font = Theme.Body
             };
             var button = new ModernButton
             {
-                Text = "Record", Location = new Point(184, top), Size = new Size(72, 34),
-                SurroundColor = Color.White
+                Text = "Record", Size = new Size(96, 36), SurroundColor = Color.White,
+                Enabled = signedInEmployeeId.HasValue
             };
+            void LayoutRow()
+            {
+                int buttonX = Math.Max(220, row.Width - button.Width);
+                button.Location = new Point(buttonX, 4);
+                time.Location = new Point(Math.Max(100, buttonX - time.Width - 8), 6);
+                int textWidth = Math.Max(90, time.Left - 10);
+                label.Width = textWidth;
+                detail.Width = textWidth;
+            }
+            row.Resize += (s, e) => LayoutRow();
+            void LayoutActionRow()
+            {
+                row.Width = Math.Max(0, parent.ClientSize.Width - 32);
+                LayoutRow();
+            }
+            parent.Resize += (s, e) => LayoutActionRow();
+            LayoutActionRow();
             button.Click += (s, e) =>
             {
                 try
@@ -563,9 +771,11 @@ namespace PAYROLL
                     MessageBox.Show(this, ex.Message, "My Attendance", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             };
-            parent.Controls.Add(label);
-            parent.Controls.Add(time);
-            parent.Controls.Add(button);
+            row.Controls.Add(label);
+            row.Controls.Add(detail);
+            row.Controls.Add(time);
+            row.Controls.Add(button);
+            parent.Controls.Add(row);
         }
 
         private int RequireSignedInEmployee()
@@ -608,8 +818,9 @@ namespace PAYROLL
             var record = AttendanceService.ListForDate(DateTime.Today, signedInEmployeeId.Value)
                 .Find(item => item.EmployeeId == signedInEmployeeId.Value);
             myAttendanceStatusLabel.Text = record == null
-                ? "No attendance recorded today."
-                : $"In {Clock(record.TimeIn)}  ·  Break {Clock(record.BreakOut)}–{Clock(record.BreakIn)}  ·  Out {Clock(record.TimeOut)}";
+                ? "No time has been recorded yet. Start with Time In when your duty begins."
+                : $"Time in: {Clock(record.TimeIn)}  ·  Break: {Clock(record.BreakOut)} – {Clock(record.BreakIn)}\r\n" +
+                  $"Time out: {Clock(record.TimeOut)}";
         }
 
         private static string Clock(TimeSpan? time)
@@ -890,10 +1101,12 @@ namespace PAYROLL
         private TabPage BuildDepartmentsTab()
         {
             var page = new TabPage("Departments") { BackColor = Theme.Bg, Padding = new Padding(20) };
-
-            var toolbar = new Panel { Dock = DockStyle.Top, Height = 44 };
+            var toolbar = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Theme.Bg };
             departmentName = new TextBox { Location = new Point(0, 6), Width = 260, PlaceholderText = "Department name" };
-            var addBtn = new ModernButton { Text = "Add", Location = new Point(270, 3), Size = new Size(90, 32), SurroundColor = Theme.Bg };
+            var addBtn = new ModernButton
+            {
+                Text = "Add", Location = new Point(270, 3), Size = new Size(90, 32), SurroundColor = Theme.Bg
+            };
             addBtn.Click += (s, e) =>
             {
                 if (string.IsNullOrWhiteSpace(departmentName.Text))
@@ -915,7 +1128,11 @@ namespace PAYROLL
             toolbar.Controls.Add(departmentName);
             toolbar.Controls.Add(addBtn);
 
-            var deleteBtn = new ModernButton { Text = "Delete Selected", Dock = DockStyle.Top, Height = 32, SurroundColor = Theme.Bg, FillColor = Color.FromArgb(229, 231, 235) };
+            var deleteBtn = new ModernButton
+            {
+                Text = "Delete Selected", Dock = DockStyle.Top, Height = 32, SurroundColor = Theme.Bg,
+                FillColor = Color.FromArgb(229, 231, 235)
+            };
             deleteBtn.ForeColor = Theme.TextDark;
             deleteBtn.Click += (s, e) =>
             {
@@ -923,7 +1140,6 @@ namespace PAYROLL
                 try { CompanyService.DeleteDepartment(id); LoadDepartments(); }
                 catch (Exception ex) { MessageBox.Show(ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
-
             departmentsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
             GridStyle.Apply(departmentsGrid);
 

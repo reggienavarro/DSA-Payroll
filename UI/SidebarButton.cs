@@ -40,7 +40,7 @@ namespace PAYROLL.UI
                 using (var b = new SolidBrush(TopNavigation ? Theme.AccentSoft : Theme.Accent))
                 using (var p = Gfx.Round(highlight, 9)) g.FillPath(b, p);
             else if (hover)
-                using (var b = new SolidBrush(TopNavigation ? Color.FromArgb(241, 245, 249) : Theme.NavyHover))
+                using (var b = new SolidBrush(TopNavigation ? Theme.AccentSoft : Theme.NavyHover))
                 using (var p = Gfx.Round(highlight, 9)) g.FillPath(b, p);
 
             int iconSize = TopNavigation ? 16 : 18;
@@ -51,7 +51,7 @@ namespace PAYROLL.UI
 
             var textColor = Active
                 ? TopNavigation ? Theme.AccentDark : Color.White
-                : hover && !TopNavigation ? Color.FromArgb(226, 232, 240) : inactiveColor;
+                : hover && !TopNavigation ? Theme.TextDark : inactiveColor;
             int textX = TopNavigation ? 33 : 48;
             TextRenderer.DrawText(g, Text, Font, new Rectangle(textX, 0, Width - textX - 6, Height),
                 textColor, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
