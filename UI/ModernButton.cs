@@ -84,7 +84,7 @@ namespace PAYROLL.UI
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             if (hover)
-                using (var b = new SolidBrush(Color.FromArgb(228, 232, 240)))
+                using (var b = new SolidBrush(Theme.AccentSoft))
                 using (var p = Gfx.Round(new RectangleF(1, 1, Width - 2, Height - 2), (Height - 2) / 2f))
                     g.FillPath(b, p);
             Icons.Draw(g, Icon, new Rectangle(10, 10, Width - 20, Height - 20), IconColor, 1.6f);

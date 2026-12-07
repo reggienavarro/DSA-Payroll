@@ -14,6 +14,11 @@ namespace PAYROLL
     // working with zero edits.
     public class DashboardForm : Form
     {
+        private static readonly Font WorkspaceBody = new Font("Segoe UI", 12.5f);
+        private static readonly Font WorkspaceBodyBold = new Font("Segoe UI Semibold", 12.5f);
+        private static readonly Font WorkspaceSmall = new Font("Segoe UI", 11f);
+        private static readonly Font WorkspaceSmallBold = new Font("Segoe UI Semibold", 11f);
+
         // ----- controls created in BuildMain() (assigned there, hence null!) -----
         private Label headerTitle = null!;
         private DashboardCard dateCard = null!, netPayCard = null!, grossPayCard = null!;
@@ -160,7 +165,7 @@ namespace PAYROLL
             bell.Click += (s, e) => OpenNotifications();
             profileChip = new ProfileChip
             {
-                Size = new Size(164, 44), Margin = new Padding(0, 0, 0, 0),
+                Size = new Size(150, 44), Margin = new Padding(0, 0, 0, 0),
                 UserName = CurrentUser, BackColor = Color.White
             };
             var profileMenu = new ContextMenuStrip();
@@ -234,7 +239,8 @@ namespace PAYROLL
             };
             employeeCountLabel = new Label { Font = Theme.Small, ForeColor = Theme.TextGray, AutoSize = true, BackColor = Color.White };
             employeeSection.Resize += (s, e) =>
-                employeeCountLabel.Location = new Point(employeeSection.Width - employeeCountLabel.Width - 26, 24);
+                employeeCountLabel.Location = new Point(
+                    Math.Max(employeeSection.Padding.Left, employeeSection.ClientSize.Width - employeeSection.Padding.Right - employeeCountLabel.Width), 24);
 
             employeeGrid = new DataGridView { Dock = DockStyle.Fill };
             GridStyle.Apply(employeeGrid);
@@ -473,15 +479,22 @@ namespace PAYROLL
             if (ticketsContent == null)
             {
                 ticketsContent = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(20, 18, 20, 18) };
-                var filters = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.Bg };
+                var filters = new RoundedPanel
+                {
+                    Dock = DockStyle.Top, Height = 58, BackColor = Color.White,
+                    SurroundColor = Theme.Bg, BorderColor = Theme.CardBorder,
+                    CornerRadius = 10, Shadow = false, Padding = new Padding(12)
+                };
                 ticketSearchBox = new TextBox
                 {
-                    Location = new Point(0, 7), Width = 300, Height = 30,
+                    Location = new Point(12, 12), Width = 330, Height = 32,
+                    Font = WorkspaceBody,
                     PlaceholderText = "Search subject, employee, or ticket..."
                 };
                 ticketDepartmentFilter = new ComboBox
                 {
-                    Location = new Point(316, 6), Width = 230, DropDownStyle = ComboBoxStyle.DropDownList
+                    Location = new Point(358, 11), Width = 240, Font = WorkspaceBody,
+                    DropDownStyle = ComboBoxStyle.DropDownList
                 };
                 ticketSearchBox.TextChanged += (s, e) => RefreshTicketBoard();
                 ticketDepartmentFilter.SelectedIndexChanged += (s, e) =>
@@ -494,7 +507,7 @@ namespace PAYROLL
                 var board = new TableLayoutPanel
                 {
                     Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
-                    BackColor = Theme.Bg, Padding = new Padding(0, 4, 0, 0)
+                    BackColor = Theme.Bg, Padding = new Padding(0, 10, 0, 0)
                 };
                 board.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
                 board.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
@@ -541,25 +554,26 @@ namespace PAYROLL
 
         private Panel CreateTicketLane(string title, out FlowLayoutPanel cards, out Label count)
         {
-            var lane = new Panel
+            var lane = new RoundedPanel
             {
-                Dock = DockStyle.Fill, BackColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle, Padding = new Padding(10)
+                Dock = DockStyle.Fill, BackColor = Color.White, SurroundColor = Theme.Bg,
+                BorderColor = Theme.CardBorder, CornerRadius = 12, Shadow = false,
+                Padding = new Padding(10)
             };
-            var header = new Panel { Dock = DockStyle.Top, Height = 38, BackColor = Color.White };
+            var header = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Color.White };
             var titleLabel = new Label
             {
-                Text = title, Font = Theme.SmallBold, ForeColor = Theme.TextGray,
-                Location = new Point(4, 8), AutoSize = true, BackColor = Color.White
+                Text = title, Font = WorkspaceBodyBold, ForeColor = Theme.TextDark,
+                Location = new Point(4, 9), AutoSize = true, BackColor = Color.White
             };
             var countLabel = new Label
             {
-                Text = "0", Font = Theme.SmallBold, ForeColor = Theme.TextGray,
+                Text = "0", Font = WorkspaceBodyBold, ForeColor = Theme.AccentDark,
                 AutoSize = true, BackColor = Color.White, Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
             header.Controls.Add(titleLabel);
             header.Controls.Add(countLabel);
-            header.Resize += (s, e) => countLabel.Location = new Point(header.Width - countLabel.Width - 8, 8);
+            header.Resize += (s, e) => countLabel.Location = new Point(header.Width - countLabel.Width - 8, 9);
             count = countLabel;
             cards = new FlowLayoutPanel
             {
@@ -609,7 +623,7 @@ namespace PAYROLL
                 cards.Controls.Add(new Label
                 {
                     Text = isResolved ? "No resolved tickets." : "No pending tickets.",
-                    AutoSize = true, Font = Theme.Small, ForeColor = Theme.TextGray,
+                    AutoSize = true, Font = WorkspaceBody, ForeColor = Theme.TextGray,
                     Margin = new Padding(8, 12, 8, 8), BackColor = Theme.Bg
                 });
             }
@@ -620,49 +634,56 @@ namespace PAYROLL
 
         private Control CreateTicketCard(TicketRow ticket, bool isResolved, int width)
         {
-            var card = new Panel
+            var card = new RoundedPanel
             {
-                Width = width, Height = 136, Margin = new Padding(3, 3, 3, 8),
-                BackColor = Color.White, BorderStyle = BorderStyle.FixedSingle, Cursor = Cursors.Hand
+                Width = width, Height = 154, Margin = new Padding(3, 3, 3, 8),
+                BackColor = Color.White, SurroundColor = Theme.Bg,
+                BorderColor = Theme.CardBorder, CornerRadius = 10, Shadow = false,
+                Cursor = Cursors.Hand
             };
             Color urgencyBack = ticket.Urgency.Equals("High", StringComparison.OrdinalIgnoreCase) ? Theme.RedBg
                 : ticket.Urgency.Equals("Low", StringComparison.OrdinalIgnoreCase) ? Theme.GreenBg : Theme.AmberBg;
             Color urgencyFore = ticket.Urgency.Equals("High", StringComparison.OrdinalIgnoreCase) ? Theme.RedText
                 : ticket.Urgency.Equals("Low", StringComparison.OrdinalIgnoreCase) ? Theme.GreenText : Theme.AmberText;
+            var accent = new Panel
+            {
+                Location = new Point(1, 11), Size = new Size(5, 132),
+                BackColor = urgencyFore, Cursor = Cursors.Hand
+            };
             var subject = new Label
             {
-                Text = $"{ticket.Subject}  [{ticket.Category}]", Location = new Point(12, 10),
-                Size = new Size(width - 112, 24), AutoEllipsis = true,
-                Font = Theme.BodyBold, ForeColor = Theme.TextDark, BackColor = Color.White,
+                Text = $"{ticket.Subject}  [{ticket.Category}]", Location = new Point(16, 11),
+                Size = new Size(width - 124, 26), AutoEllipsis = true,
+                Font = WorkspaceBodyBold, ForeColor = Theme.TextDark, BackColor = Color.White,
                 Cursor = Cursors.Hand
             };
             var urgency = new Label
             {
-                Text = ticket.Urgency.ToUpperInvariant(), Location = new Point(width - 88, 8),
-                Size = new Size(72, 23), TextAlign = ContentAlignment.MiddleCenter,
-                Font = Theme.SmallBold, ForeColor = urgencyFore, BackColor = urgencyBack,
+                Text = ticket.Urgency.ToUpperInvariant(), Location = new Point(width - 94, 9),
+                Size = new Size(78, 26), TextAlign = ContentAlignment.MiddleCenter,
+                Font = WorkspaceSmallBold, ForeColor = urgencyFore, BackColor = urgencyBack,
                 Cursor = Cursors.Hand
             };
             var employee = new Label
             {
                 Text = $"{ticket.EmployeeName}  ·  {ticket.DepartmentName}",
-                Location = new Point(12, 39), Size = new Size(width - 26, 21),
-                Font = Theme.SmallBold, ForeColor = Theme.TextGray, AutoEllipsis = true,
+                Location = new Point(16, 46), Size = new Size(width - 30, 24),
+                Font = WorkspaceSmallBold, ForeColor = Theme.TextGray, AutoEllipsis = true,
                 BackColor = Color.White, Cursor = Cursors.Hand
             };
             string message = ticket.Message.Replace("\r", " ").Replace("\n", " ").Trim();
             if (message.Length > 100) message = message.Substring(0, 97) + "...";
             var preview = new Label
             {
-                Text = message, Location = new Point(12, 64), Size = new Size(width - 26, 40),
-                Font = Theme.Small, ForeColor = Theme.TextDark, AutoEllipsis = true,
+                Text = message, Location = new Point(16, 74), Size = new Size(width - 30, 38),
+                Font = WorkspaceBody, ForeColor = Theme.TextDark, AutoEllipsis = true,
                 BackColor = Color.White, Cursor = Cursors.Hand
             };
             var footer = new Label
             {
                 Text = $"{ticket.CreatedAt:MMM d, yyyy}   ·   {ticket.Status}",
-                Location = new Point(12, 109), Size = new Size(width - 26, 18),
-                Font = Theme.Small, ForeColor = Theme.TextGray, BackColor = Color.White,
+                Location = new Point(16, 122), Size = new Size(width - 30, 20),
+                Font = WorkspaceSmall, ForeColor = Theme.TextGray, BackColor = Color.White,
                 Cursor = Cursors.Hand
             };
             EventHandler open = (s, e) => OpenTicket(ticket, isResolved);
@@ -672,6 +693,7 @@ namespace PAYROLL
             employee.Click += open;
             preview.Click += open;
             footer.Click += open;
+            card.Controls.Add(accent);
             card.Controls.Add(subject);
             card.Controls.Add(urgency);
             card.Controls.Add(employee);
@@ -723,22 +745,39 @@ namespace PAYROLL
 
             if (payslipsContent == null)
             {
-                payslipsContent = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(24) };
+                payslipsContent = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(20) };
 
-                var hint = new Panel { Dock = DockStyle.Top, Height = 40, BackColor = Theme.Bg };
+                var hint = new RoundedPanel
+                {
+                    Dock = DockStyle.Top, Height = 74, BackColor = Color.White,
+                    SurroundColor = Theme.Bg, BorderColor = Theme.CardBorder,
+                    CornerRadius = 10, Shadow = false, Padding = new Padding(14)
+                };
                 var hintLabel = new Label
                 {
                     Text = "Management history shows payslips generated during the current company cutoff window. Older records remain stored for payroll reference. To generate a payslip, open the Employee screen and select an employee.",
-                    Font = Theme.Small, ForeColor = Theme.TextGray, AutoSize = true, Location = new Point(0, 8), BackColor = Theme.Bg
+                    Font = WorkspaceBody, ForeColor = Theme.TextGray, Dock = DockStyle.Fill,
+                    AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, BackColor = Color.White
                 };
                 hint.Controls.Add(hintLabel);
 
+                var tableCard = new RoundedPanel
+                {
+                    Dock = DockStyle.Fill, BackColor = Color.White, SurroundColor = Theme.Bg,
+                    BorderColor = Theme.CardBorder, CornerRadius = 12, Shadow = false,
+                    Padding = new Padding(2)
+                };
                 payslipsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
                 GridStyle.Apply(payslipsGrid);
+                payslipsGrid.DefaultCellStyle.Font = WorkspaceBody;
+                payslipsGrid.ColumnHeadersDefaultCellStyle.Font = WorkspaceBodyBold;
+                payslipsGrid.RowTemplate.Height = 52;
+                payslipsGrid.ColumnHeadersHeight = 52;
                 payslipsGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
                 payslipsGrid.CellDoubleClick += PayslipsGrid_CellDoubleClick;
 
-                payslipsContent.Controls.Add(payslipsGrid);
+                tableCard.Controls.Add(payslipsGrid);
+                payslipsContent.Controls.Add(tableCard);
                 payslipsContent.Controls.Add(hint);
                 contentHost.Controls.Add(payslipsContent);
             }
@@ -1059,18 +1098,24 @@ namespace PAYROLL
             foreach (DataGridViewColumn col in employeeGrid.Columns)
             {
                 string n = col.Name.ToLowerInvariant();
+                col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+                col.MinimumWidth = 72;
+                col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
+                col.DefaultCellStyle.Padding = new Padding(14, 0, 14, 0);
+                col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleLeft;
+                col.HeaderCell.Style.Padding = new Padding(14, 0, 14, 0);
                 if (n.Contains("salary") || n.Contains("pay"))
                 {
-                    col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    // Keep currency values aligned like the ID, name, and position columns.
+                    col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
                     col.DefaultCellStyle.Format = Theme.Currency + "#,##0.00";
-                    // Keep each monetary heading directly above its right-aligned values.
-                    // This makes ₱0.00 and larger figures line up in the same visual column.
-                    col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
-                    col.HeaderCell.Style.Padding = new Padding(0, 0, 10, 0);
-                    col.FillWeight = 85;
+                    col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleLeft;
+                    col.HeaderCell.Style.Padding = new Padding(14, 0, 14, 0);
+                    col.FillWeight = 90;
                 }
-                else if (n.Contains("name")) col.FillWeight = 140;
-                else if (n.Contains("position")) col.FillWeight = 110;
+                else if (n.Contains("employeeid") || n == "id") col.FillWeight = 75;
+                else if (n.Contains("name")) col.FillWeight = 150;
+                else if (n.Contains("position")) col.FillWeight = 125;
             }
 
         }
@@ -1084,7 +1129,7 @@ namespace PAYROLL
             string name = (column.DataPropertyName + " " + column.Name).ToLowerInvariant();
             if (name.Contains("salary") || name.Contains("grosspay") || name.Contains("netpay"))
             {
-                e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
                 e.CellStyle.Format = Theme.Currency + "#,##0.00";
             }
         }
@@ -1131,7 +1176,7 @@ namespace PAYROLL
                     g.FillPath(fill, path);
                     if (Outlined)
                     {
-                        using var outline = new Pen(hover ? Theme.GreenLight : Theme.CardBorder);
+                        using var outline = new Pen(hover ? Theme.Accent : Theme.CardBorder);
                         g.DrawPath(outline, path);
                     }
                 }
@@ -1191,8 +1236,6 @@ namespace PAYROLL
                     Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 TextRenderer.DrawText(g, UserName, Theme.BodyBold, new Rectangle(44, 2, Width - 64, 36),
                     Theme.TextDark, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(g, "v", Theme.SmallBold, new Rectangle(Width - 20, 2, 16, 36),
-                    Theme.TextGray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             }
 
             private static string Initials(string name)

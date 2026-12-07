@@ -94,7 +94,7 @@ namespace PAYROLL.UI
                 int x = Width - Padding.Right - (int)(66 * scale), baseY = Height - (int)(16 * scale);
                 foreach (int h in bars)
                 {
-                    using (var b = new SolidBrush(h == bars[bars.Length - 1] ? Theme.Accent : Color.FromArgb(187, 247, 208)))
+                    using (var b = new SolidBrush(h == bars[bars.Length - 1] ? Theme.Accent : Color.FromArgb(185, 218, 232)))
                     using (var p = Gfx.Round(new RectangleF(x, baseY - h * scale, 7 * scale, h * scale), 3 * scale)) g.FillPath(b, p);
                     x += (int)(10 * scale);
                 }

@@ -13,6 +13,11 @@ namespace PAYROLL
     // its content area, the same way EmployeeManagementForm gets embedded for "Employee."
     public class CompanyPanel : Panel
     {
+        private static readonly Font CompanyBody = new Font("Segoe UI", 12.5f);
+        private static readonly Font CompanyBodyBold = new Font("Segoe UI Semibold", 12.5f);
+        private static readonly Font CompanySmall = new Font("Segoe UI", 11f);
+        private static readonly Font CompanySmallBold = new Font("Segoe UI Semibold", 11f);
+
         private TextBox hourlyRateBox = null!, benefitNameBox = null!, benefitAmountBox = null!;
         private ComboBox payrollFrequencyCombo = null!;
         private ComboBox payrollModeCombo = null!;
@@ -42,8 +47,9 @@ namespace PAYROLL
             this.attendanceDepartmentScopeId = attendanceDepartmentScopeId;
             BackColor = Theme.Bg;
             Padding = new Padding(24);
+            Font = CompanyBody;
 
-            companyTabs = new TabControl { Dock = DockStyle.Fill };
+            companyTabs = new TabControl { Dock = DockStyle.Fill, Font = CompanyBody };
             if (!attendanceOnly)
             {
                 companyTabs.TabPages.Add(BuildBenefitsTab());
@@ -93,7 +99,7 @@ namespace PAYROLL
             var note = new Label
             {
                 Text = "Choose the optional items your company uses. Basic pay and statutory deductions remain included for accurate payroll records.",
-                Font = Theme.Small, ForeColor = Theme.TextGray, Dock = DockStyle.Top, Height = 38, BackColor = Theme.Bg
+                Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Top, Height = 38, BackColor = Theme.Bg
             };
             var checklist = new FlowLayoutPanel
             {
@@ -114,7 +120,7 @@ namespace PAYROLL
             var individualNote = new Label
             {
                 Text = "Individual earning is for one employee only, such as a site incentive or performance incentive. It does not become a company-wide default.",
-                Font = Theme.Small, ForeColor = Theme.TextGray, Dock = DockStyle.Top, Height = 42,
+                Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Top, Height = 42,
                 Padding = new Padding(0, 10, 0, 0), BackColor = Theme.Bg
             };
             var save = new ModernButton
@@ -140,7 +146,7 @@ namespace PAYROLL
             var check = new CheckBox
             {
                 Text = text, AutoSize = false, Size = new Size(330, 30),
-                Font = Theme.Body, ForeColor = Theme.TextDark, BackColor = Color.White,
+                Font = CompanyBody, ForeColor = Theme.TextDark, BackColor = Color.White,
                 Margin = new Padding(4, 2, 12, 2)
             };
             payslipFormatChecks[key] = check;
@@ -209,32 +215,32 @@ namespace PAYROLL
             var explanation = new Label
             {
                 Text = "Choose the regular payroll frequency and whether payslips release automatically after each cutoff or wait for manual review.",
-                Font = Theme.Small, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
+                Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
                 Height = 42, BackColor = Theme.Bg
             };
             var choices = new Panel { Dock = DockStyle.Top, Height = 138, BackColor = Theme.Bg };
             choices.Controls.Add(new Label
             {
-                Text = "Company release frequency", Font = Theme.BodyBold, ForeColor = Theme.TextDark,
+                Text = "Company release frequency", Font = CompanyBodyBold, ForeColor = Theme.TextDark,
                 Location = new Point(0, 5), Size = new Size(250, 24), BackColor = Theme.Bg
             });
             payrollFrequencyCombo = new ComboBox
             {
                 Location = new Point(0, 34), Width = 340, DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = Theme.Body
+                Font = CompanyBody
             };
             payrollFrequencyCombo.Items.Add(new PayrollPeriodOption(7, "Every 7 days (weekly)"));
             payrollFrequencyCombo.Items.Add(new PayrollPeriodOption(15, "Every 15 days (semi-monthly: 1–15 / 16–end)"));
             payrollFrequencyCombo.Items.Add(new PayrollPeriodOption(30, "Every 1 month (calendar month)"));
             choices.Controls.Add(new Label
             {
-                Text = "Payroll processing mode", Font = Theme.BodyBold, ForeColor = Theme.TextDark,
+                Text = "Payroll processing mode", Font = CompanyBodyBold, ForeColor = Theme.TextDark,
                 Location = new Point(0, 70), Size = new Size(260, 24), BackColor = Theme.Bg
             });
             payrollModeCombo = new ComboBox
             {
                 Location = new Point(0, 99), Width = 340, DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = Theme.Body
+                Font = CompanyBody
             };
             payrollModeCombo.Items.Add(new PayrollModeOption(true, "Automatic release after cutoff"));
             payrollModeCombo.Items.Add(new PayrollModeOption(false, "Manual review and release"));
@@ -246,7 +252,7 @@ namespace PAYROLL
             save.Click += (s, e) => SavePayrollPolicy();
             payrollPolicyStatus = new Label
             {
-                Text = "", Font = Theme.Small, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
+                Text = "", Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
                 Height = 48, BackColor = Theme.Bg
             };
             choices.Controls.Add(payrollFrequencyCombo);
@@ -324,7 +330,7 @@ namespace PAYROLL
             var info = new Label
             {
                 Text = "Add company benefits and their default amounts. Each new payslip includes these benefits by default.",
-                Font = Theme.Small, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
+                Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
                 Height = 34, BackColor = Theme.Bg
             };
             var entryBar = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.Bg };
@@ -344,7 +350,7 @@ namespace PAYROLL
             {
                 Text = "Default hourly rate for new employees",
                 Location = new Point(0, 11), Size = new Size(260, 24),
-                Font = Theme.Body, ForeColor = Theme.TextDark
+                Font = CompanyBody, ForeColor = Theme.TextDark
             };
             hourlyRateBox = new TextBox { Location = new Point(270, 7), Width = 130, TextAlign = HorizontalAlignment.Right };
             var saveRate = new ModernButton
@@ -369,6 +375,8 @@ namespace PAYROLL
 
             benefitsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
             GridStyle.Apply(benefitsGrid);
+            benefitsGrid.DefaultCellStyle.Font = CompanyBody;
+            benefitsGrid.ColumnHeadersDefaultCellStyle.Font = CompanyBodyBold;
             page.Controls.Add(benefitsGrid);
             page.Controls.Add(deleteBar);
             page.Controls.Add(settingsBar);
@@ -497,7 +505,7 @@ namespace PAYROLL
             };
             calendarDateLabel = new Label
             {
-                Font = Theme.BodyBold,
+                Font = CompanyBodyBold,
                 ForeColor = Theme.TextGray,
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleRight,
@@ -530,6 +538,8 @@ namespace PAYROLL
 
             calendarEventsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
             GridStyle.Apply(calendarEventsGrid);
+            calendarEventsGrid.DefaultCellStyle.Font = CompanyBody;
+            calendarEventsGrid.ColumnHeadersDefaultCellStyle.Font = CompanyBodyBold;
             calendarEventsGrid.CellClick += (s, e) =>
             {
                 if (e.RowIndex < 0 || e.ColumnIndex < 0 || calendarEventsGrid.Columns[e.ColumnIndex].Name != "Undertime") return;
@@ -586,20 +596,20 @@ namespace PAYROLL
             calendarHolidayLabel = new Label
             {
                 Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
-                Font = Theme.BodyBold, ForeColor = Theme.TextDark,
+                Font = CompanyBodyBold, ForeColor = Theme.TextDark,
                 BackColor = Color.White, Padding = new Padding(12, 0, 8, 0),
                 AutoEllipsis = true
             };
             var departmentHeading = new Label
             {
                 Text = "CHOOSE A DEPARTMENT  ·  CHECKED IN ON THIS DATE", Dock = DockStyle.Fill,
-                Font = Theme.SmallBold, ForeColor = Theme.TextGray,
+                Font = CompanySmallBold, ForeColor = Theme.TextGray,
                 TextAlign = ContentAlignment.MiddleLeft, BackColor = Theme.Bg
             };
             var attendanceToolbar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
             var attendanceHeading = new Label
             {
-                Text = attendanceOnly ? "Team attendance" : "Employee attendance", Font = Theme.BodyBold,
+                Text = attendanceOnly ? "Team attendance" : "Employee attendance", Font = CompanyBodyBold,
                 ForeColor = Theme.TextDark, Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft, BackColor = Theme.Bg
             };
@@ -658,7 +668,7 @@ namespace PAYROLL
             {
                 Text = "TODAY  ·  " + DateTime.Today.ToString("dddd, MMMM d, yyyy"),
                 Location = new Point(16, 43), Size = new Size(420, 20),
-                Font = Theme.SmallBold, ForeColor = Theme.AccentDark, BackColor = Color.White
+                Font = CompanySmallBold, ForeColor = Theme.AccentDark, BackColor = Color.White
             };
             var recordCard = new Panel
             {
@@ -671,7 +681,7 @@ namespace PAYROLL
                     ? "Loading today's attendance record…"
                     : "This admin account is not linked to an employee record.",
                 Location = new Point(12, 10), Size = new Size(430, 48),
-                AutoEllipsis = true, Font = Theme.SmallBold,
+                AutoEllipsis = true, Font = CompanySmallBold,
                 ForeColor = Theme.TextDark, BackColor = Theme.AccentSoft
             };
             recordCard.Controls.Add(myAttendanceStatusLabel);
@@ -681,12 +691,12 @@ namespace PAYROLL
             {
                 Text = "Use actual work times. Entries are saved once under your employee-profile department.",
                 Location = new Point(16, 148), Size = new Size(440, 34),
-                Font = Theme.Small, ForeColor = Theme.TextGray, BackColor = Color.White
+                Font = CompanySmall, ForeColor = Theme.TextGray, BackColor = Color.White
             };
             var actionsHeading = new Label
             {
                 Text = "RECORD TODAY'S TIME", Location = new Point(16, 190), Size = new Size(260, 20),
-                Font = Theme.SmallBold, ForeColor = Theme.TextDark, BackColor = Color.White
+                Font = CompanySmallBold, ForeColor = Theme.TextDark, BackColor = Color.White
             };
             panel.Controls.Add(heading);
             panel.Controls.Add(dateLabel);
@@ -725,17 +735,17 @@ namespace PAYROLL
             var label = new Label
             {
                 Text = labelText, Location = new Point(0, 2), Size = new Size(205, 20),
-                Font = Theme.SmallBold, ForeColor = Theme.TextDark, BackColor = Color.White
+                Font = CompanySmallBold, ForeColor = Theme.TextDark, BackColor = Color.White
             };
             var detail = new Label
             {
                 Text = description, Location = new Point(0, 23), Size = new Size(205, 20),
-                AutoEllipsis = true, Font = Theme.Small, ForeColor = Theme.TextGray, BackColor = Color.White
+                AutoEllipsis = true, Font = CompanySmall, ForeColor = Theme.TextGray, BackColor = Color.White
             };
             var time = new DateTimePicker
             {
                 Width = 132, Height = 32, Format = DateTimePickerFormat.Time,
-                ShowUpDown = true, Value = DateTime.Now, Font = Theme.Body
+                ShowUpDown = true, Value = DateTime.Now, Font = CompanyBody
             };
             var button = new ModernButton
             {
@@ -893,7 +903,7 @@ namespace PAYROLL
                     Text = attendanceOnly
                         ? "Your employee profile is not assigned to a department. Ask HR / Cash Manager to update it."
                         : "No departments have been added yet.", AutoSize = true,
-                    ForeColor = Theme.TextGray, Font = Theme.Body, Margin = new Padding(8, 10, 8, 8)
+                    ForeColor = Theme.TextGray, Font = CompanyBody, Margin = new Padding(8, 10, 8, 8)
                 });
             }
             else
@@ -913,13 +923,13 @@ namespace PAYROLL
                     {
                         Text = department.DepartmentName, Location = new Point(10, 9),
                         Size = new Size(181, 25), AutoEllipsis = true,
-                        Font = Theme.BodyBold, ForeColor = selected ? Theme.Accent : Theme.TextDark,
+                        Font = CompanyBodyBold, ForeColor = selected ? Theme.Accent : Theme.TextDark,
                         Cursor = Cursors.Hand, BackColor = Color.Transparent
                     };
                     var countLabel = new Label
                     {
                         Text = $"{checkedInCount} checked in", Location = new Point(10, 39),
-                        Size = new Size(181, 20), Font = Theme.Small,
+                        Size = new Size(181, 20), Font = CompanySmall,
                         ForeColor = selected ? Theme.Accent : Theme.TextGray,
                         Cursor = Cursors.Hand, BackColor = Color.Transparent
                     };
@@ -1142,6 +1152,8 @@ namespace PAYROLL
             };
             departmentsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
             GridStyle.Apply(departmentsGrid);
+            departmentsGrid.DefaultCellStyle.Font = CompanyBody;
+            departmentsGrid.ColumnHeadersDefaultCellStyle.Font = CompanyBodyBold;
 
             page.Controls.Add(departmentsGrid);
             page.Controls.Add(deleteBtn);

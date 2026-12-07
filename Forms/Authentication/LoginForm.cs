@@ -46,14 +46,26 @@ namespace PAYROLL
         // ------------------------------------------------------------------
         private void BuildRightPanel()
         {
-            rightPanel = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            rightPanel = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
             loginCard = new RoundedPanel
             {
                 Size = new Size(390, 430),
                 BackColor = Color.White,
                 SurroundColor = rightPanel.BackColor,
+                BorderColor = Theme.AccentSoft,
                 CornerRadius = 18,
                 Padding = new Padding(15)
+            };
+
+            var logoBadge = new Label
+            {
+                Text = "P",
+                Font = new Font("Segoe UI Semibold", 17f),
+                ForeColor = Color.White,
+                BackColor = Theme.Accent,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Size = new Size(38, 38),
+                Location = new Point(15, 15)
             };
 
             var title = new Label
@@ -62,7 +74,7 @@ namespace PAYROLL
                 Font = new Font("Segoe UI Semibold", 22f),
                 ForeColor = Theme.TextDark,
                 AutoSize = true,
-                Location = new Point(15, 18),
+                Location = new Point(64, 16),
                 BackColor = Color.White
             };
             var subtitle = new Label
@@ -71,7 +83,23 @@ namespace PAYROLL
                 Font = Theme.Body,
                 ForeColor = Theme.TextGray,
                 AutoSize = true,
-                Location = new Point(15, 58),
+                Location = new Point(64, 55),
+                BackColor = Color.White
+            };
+
+            var accentBar = new Panel
+            {
+                Location = new Point(15, 8),
+                Size = new Size(360, 5),
+                BackColor = Theme.Accent
+            };
+            var securityHint = new Label
+            {
+                Text = "Secure payroll access",
+                Font = Theme.SmallBold,
+                ForeColor = Theme.AccentDark,
+                AutoSize = true,
+                Location = new Point(15, 88),
                 BackColor = Color.White
             };
 
@@ -79,6 +107,14 @@ namespace PAYROLL
             var (passField, passBox) = InputField.Create("PASSWORD", true, new Size(360, 44), new Point(15, 192));
             txtUsername = userBox;
             txtPassword = passBox;
+            userBox.PlaceholderText = "Enter your username";
+            passBox.PlaceholderText = "Enter your password";
+            userBox.TabIndex = 0;
+            passBox.TabIndex = 1;
+            userBox.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter) BtnLogin_Click(s, EventArgs.Empty);
+            };
             passBox.KeyDown += (s, e) =>
             {
                 if (e.KeyCode == Keys.Enter) BtnLogin_Click(s, EventArgs.Empty);
@@ -103,6 +139,17 @@ namespace PAYROLL
                 SurroundColor = Color.White
             };
             btnLogin.Click += BtnLogin_Click;
+
+            var footerHint = new Label
+            {
+                Text = "Use your registered account to sign in",
+                Font = Theme.Small,
+                ForeColor = Theme.TextGray,
+                TextAlign = ContentAlignment.MiddleCenter,
+                Size = new Size(360, 22),
+                Location = new Point(15, 394),
+                BackColor = Color.White
+            };
 
             var registerRow = new FlowLayoutPanel
             {
@@ -143,17 +190,23 @@ namespace PAYROLL
                 register.ShowDialog(this);
             };
 
+            loginCard.Controls.Add(accentBar);
+            loginCard.Controls.Add(logoBadge);
             loginCard.Controls.Add(title);
             loginCard.Controls.Add(subtitle);
+            loginCard.Controls.Add(securityHint);
             loginCard.Controls.Add(userField);
             loginCard.Controls.Add(passField);
             loginCard.Controls.Add(errorLabel);
             loginCard.Controls.Add(btnLogin);
+            loginCard.Controls.Add(footerHint);
             registerRow.Controls.Add(registerPrompt);
             registerRow.Controls.Add(registerLink);
             loginCard.Controls.Add(registerRow);
 
+            rightPanel.Controls.Add(new LoginBackdrop { Dock = DockStyle.Fill });
             rightPanel.Controls.Add(loginCard);
+            loginCard.BringToFront();
             rightPanel.Resize += (s, e) => CenterCard();
             Controls.Add(rightPanel);
         }
@@ -247,6 +300,33 @@ namespace PAYROLL
         {
             errorLabel.Text = message;
             errorLabel.Visible = true;
+        }
+
+        private sealed class LoginBackdrop : Panel
+        {
+            public LoginBackdrop()
+            {
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                          ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                g.Clear(Theme.Bg);
+
+                using (var paleBlue = new SolidBrush(Color.FromArgb(120, Theme.AccentSoft)))
+                    g.FillEllipse(paleBlue, new Rectangle(Width - 230, -110, 330, 330));
+                using (var paleBlue = new SolidBrush(Color.FromArgb(90, Theme.AccentSoft)))
+                    g.FillEllipse(paleBlue, new Rectangle(-150, Height - 130, 260, 260));
+                using (var line = new Pen(Color.FromArgb(90, Theme.CardBorder), 1.5f))
+                {
+                    g.DrawLine(line, 30, 78, Math.Max(30, Width - 30), 78);
+                    g.DrawLine(line, 30, Height - 78, Math.Max(30, Width - 30), Height - 78);
+                }
+                base.OnPaint(e);
+            }
         }
     }
 }

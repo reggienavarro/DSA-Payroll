@@ -9,6 +9,10 @@ namespace PAYROLL
 {
     public sealed class LeaveRequestsPanel : Panel
     {
+        private static readonly Font LeaveBody = new Font("Segoe UI", 12.5f);
+        private static readonly Font LeaveBodyBold = new Font("Segoe UI Semibold", 12.5f);
+        private static readonly Font LeaveSmall = new Font("Segoe UI", 11f);
+
         private readonly string reviewer;
         private readonly Action? afterReview;
         private readonly DataGridView requestsGrid = new() { Dock = DockStyle.Fill, ReadOnly = true };
@@ -24,26 +28,34 @@ namespace PAYROLL
             this.afterReview = afterReview;
             BackColor = Theme.Bg;
             Padding = new Padding(20);
+            Font = LeaveBody;
 
-            var heading = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Theme.Bg };
+            var heading = new RoundedPanel
+            {
+                Dock = DockStyle.Top, Height = 84, BackColor = Color.White,
+                SurroundColor = Theme.Bg, BorderColor = Theme.CardBorder,
+                CornerRadius = 10, Shadow = false, Padding = new Padding(10)
+            };
             var title = new Label { Text = "Leave Requests", Font = Theme.H2, ForeColor = Theme.TextDark,
-                AutoSize = true, Location = new Point(0, 2), BackColor = Theme.Bg };
-            pendingSummary.Font = Theme.Small;
+                AutoSize = true, Location = new Point(14, 8), BackColor = Color.White };
+            pendingSummary.Font = LeaveSmall;
             pendingSummary.ForeColor = Theme.TextGray;
             pendingSummary.AutoSize = true;
-            pendingSummary.Location = new Point(0, 36);
-            pendingSummary.BackColor = Theme.Bg;
+            pendingSummary.Location = new Point(14, 48);
+            pendingSummary.BackColor = Color.White;
+            statusFilter.Font = LeaveBody;
             statusFilter.Items.AddRange(new object[] { "Pending", "All requests", "Approved", "Rejected" });
             statusFilter.SelectedIndex = 0;
             var refresh = new ModernButton { Text = "Refresh", Size = new Size(100, 34), Anchor = AnchorStyles.Top | AnchorStyles.Right,
-                SurroundColor = Theme.Bg, Location = new Point(0, 0) };
+                Font = LeaveBodyBold, SurroundColor = Color.White, Location = new Point(0, 0) };
             manageCredits.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            manageCredits.SurroundColor = Theme.Bg;
+            manageCredits.Font = LeaveBodyBold;
+            manageCredits.SurroundColor = Color.White;
             heading.Resize += (s, e) =>
             {
-                refresh.Location = new Point(heading.ClientSize.Width - refresh.Width, 3);
-                manageCredits.Location = new Point(refresh.Left - manageCredits.Width - 8, 3);
-                statusFilter.Location = new Point(manageCredits.Left - statusFilter.Width - 12, 6);
+                refresh.Location = new Point(heading.ClientSize.Width - refresh.Width - 12, 22);
+                manageCredits.Location = new Point(refresh.Left - manageCredits.Width - 8, 22);
+                statusFilter.Location = new Point(manageCredits.Left - statusFilter.Width - 12, 24);
             };
             heading.Controls.Add(title);
             heading.Controls.Add(pendingSummary);
@@ -51,15 +63,21 @@ namespace PAYROLL
             heading.Controls.Add(refresh);
             heading.Controls.Add(manageCredits);
 
-            var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 54, BackColor = Theme.Bg,
+            var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 62, BackColor = Theme.Bg,
                 FlowDirection = FlowDirection.LeftToRight, WrapContents = false, Padding = new Padding(0, 7, 0, 0) };
             approve.SurroundColor = Theme.Bg;
             reject.SurroundColor = Theme.Bg;
+            approve.Font = LeaveBodyBold;
+            reject.Font = LeaveBodyBold;
             reject.Margin = new Padding(10, 0, 0, 0);
             footer.Controls.Add(approve);
             footer.Controls.Add(reject);
 
             GridStyle.Apply(requestsGrid);
+            requestsGrid.DefaultCellStyle.Font = LeaveBody;
+            requestsGrid.ColumnHeadersDefaultCellStyle.Font = LeaveBodyBold;
+            requestsGrid.RowTemplate.Height = 52;
+            requestsGrid.ColumnHeadersHeight = 52;
             requestsGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             requestsGrid.MultiSelect = false;
             requestsGrid.SelectionChanged += (s, e) => UpdateActionState();
@@ -74,7 +92,14 @@ namespace PAYROLL
             approve.Click += (s, e) => ReviewSelected(true);
             reject.Click += (s, e) => ReviewSelected(false);
 
-            Controls.Add(requestsGrid);
+            var tableCard = new RoundedPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.White, SurroundColor = Theme.Bg,
+                BorderColor = Theme.CardBorder, CornerRadius = 12, Shadow = false,
+                Padding = new Padding(2)
+            };
+            tableCard.Controls.Add(requestsGrid);
+            Controls.Add(tableCard);
             Controls.Add(footer);
             Controls.Add(heading);
         }
