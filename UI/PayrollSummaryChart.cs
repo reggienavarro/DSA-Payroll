@@ -67,10 +67,11 @@ namespace PAYROLL.UI
             TextRenderer.DrawText(g, Title, Theme.H2, new Point(58, 16), Theme.TextDark);
 
             decimal total = slices.Sum(s => s.Value);
+            bool hasData = total > 0 && slices.Count > 0;
             int dia = Math.Max(110, Math.Min(170, Math.Min(Height - 100, Width / 2 - 56)));
             var donut = new Rectangle(28, Math.Max(58, (Height - dia) / 2 + 8), dia, dia);
 
-            if (total > 0)
+            if (hasData)
             {
                 float start = -90;
                 foreach (var s in slices)
@@ -84,12 +85,13 @@ namespace PAYROLL.UI
             }
             else
             {
-                using (var p = new Pen(Theme.AccentDark, 26f)) g.DrawArc(p, donut, -90, 359.8f);
+                using (var p = new Pen(Color.FromArgb(226, 232, 240), 26f))
+                    g.DrawArc(p, donut, -90, 359.8f);
             }
 
-            string centerPercent = "100%";
-            string centerLabel = "Total";
-            if (total > 0 && slices.Count > 0)
+            string centerPercent = hasData ? "100%" : "0%";
+            string centerLabel = slices.Count == 0 ? "No data" : "Total";
+            if (hasData)
             {
                 var top = slices.OrderByDescending(s => s.Value).First();
                 centerPercent = (int)Math.Round(100 * (double)(top.Value / total)) + "%";
@@ -107,21 +109,24 @@ namespace PAYROLL.UI
 
             int lx = donut.Right + 24;
             int ly = Math.Max(62, (Height - Math.Max(1, slices.Count) * 46) / 2);
-            foreach (var s in slices)
+            if (hasData)
             {
-                using (var b = new SolidBrush(s.Color)) g.FillEllipse(b, lx, ly + 5, 10, 10);
-                int labelWidth = Math.Max(40, Width - lx - 32);
-                TextRenderer.DrawText(g, s.Label, Theme.BodyBold,
-                    new Rectangle(lx + 20, ly - 2, labelWidth, 20), Theme.TextDark,
-                    TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
-                string detail = Theme.Money(s.Value) +
-                                (total > 0 ? "  ·  " + (int)Math.Round(100 * (double)(s.Value / total)) + "%" : "");
-                TextRenderer.DrawText(g, detail, Theme.Small, new Point(lx + 20, ly + 18), Theme.TextGray);
-                ly += 46;
+                foreach (var s in slices)
+                {
+                    using (var b = new SolidBrush(s.Color)) g.FillEllipse(b, lx, ly + 5, 10, 10);
+                    int labelWidth = Math.Max(40, Width - lx - 32);
+                    TextRenderer.DrawText(g, s.Label, Theme.BodyBold,
+                        new Rectangle(lx + 20, ly - 2, labelWidth, 20), Theme.TextDark,
+                        TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                    string detail = Theme.Money(s.Value) +
+                                    "  ·  " + (int)Math.Round(100 * (double)(s.Value / total)) + "%";
+                    TextRenderer.DrawText(g, detail, Theme.Small, new Point(lx + 20, ly + 18), Theme.TextGray);
+                    ly += 46;
+                }
             }
-            if (slices.Count == 0)
+            if (!hasData)
             {
-                using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, lx, Height / 2 - 5, 10, 10);
+                using (var b = new SolidBrush(Color.FromArgb(148, 163, 184))) g.FillEllipse(b, lx, Height / 2 - 5, 10, 10);
                 TextRenderer.DrawText(g, "No payroll summary data", Theme.Body,
                     new Rectangle(lx + 20, Height / 2 - 14, Math.Max(80, Width - lx - 28), 28), Theme.TextDark,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);

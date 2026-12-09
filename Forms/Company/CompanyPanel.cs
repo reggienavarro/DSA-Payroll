@@ -481,10 +481,10 @@ namespace PAYROLL
             var benefitSection = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(0, 0, 18, 0) };
             var benefitFields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, BackColor = Color.White };
             benefitFields.ColumnCount = 4;
-            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
-            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24));
-            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18));
-            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
+            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 39));
+            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 22));
+            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 23));
+            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 16));
             var benefitNameField = InputField.Create("BENEFIT NAME", false, new Size(250, 36), Point.Empty);
             benefitNameBox = benefitNameField.box;
             benefitNameBox.PlaceholderText = "e.g., Meal allowance";
@@ -498,6 +498,7 @@ namespace PAYROLL
                 "Company policy", "Attendance record", "Project / site work", "Management adjustment"
             });
             benefitSourceCombo.SelectedIndex = 0;
+            benefitSourceCombo.Font = Theme.Body;
             sourceField.Controls.Add(benefitSourceCombo);
             sourceField.Controls.Add(new Label
             {
@@ -507,6 +508,7 @@ namespace PAYROLL
             var benefitAmountField = InputField.Create("DEFAULT AMOUNT (₱)", false, new Size(130, 36), Point.Empty);
             benefitAmountBox = benefitAmountField.box;
             benefitAmountBox.PlaceholderText = "0.00";
+            benefitAmountField.container.MinimumSize = new Size(145, 70);
             // Entry fields stay left-aligned so an amount is immediately visible
             // beside the peso label. Saved currency in the table stays right-aligned.
             benefitAmountBox.TextAlign = HorizontalAlignment.Left;
@@ -514,8 +516,10 @@ namespace PAYROLL
             benefitAmountField.container.Margin = new Padding(0, 0, 8, 0);
             var addBenefit = new ModernButton
             {
-                Text = "Add Benefit", Dock = DockStyle.Fill, ShowPlus = true,
-                Margin = new Padding(0, 23, 0, 10), SurroundColor = Color.White
+                Text = "Add Benefit", Dock = DockStyle.Top, Height = 36, ShowPlus = true,
+                Margin = new Padding(0, 22, 8, 0), SurroundColor = Color.White,
+                Font = Theme.BodyBold, FillColor = Theme.Accent,
+                PressedColor = Theme.AccentDark, ForeColor = Color.White
             };
             addBenefit.Click += (s, e) => AddBenefit();
             benefitFields.Controls.Add(benefitNameField.container, 0, 0);
@@ -642,17 +646,21 @@ namespace PAYROLL
             var gridHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             benefitsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
             GridStyle.Apply(benefitsGrid);
-            benefitsGrid.DefaultCellStyle.Font = CompanyBody;
-            benefitsGrid.ColumnHeadersDefaultCellStyle.Font = CompanyBodyBold;
+            benefitsGrid.DefaultCellStyle.Font = Theme.Body;
+            benefitsGrid.AlternatingRowsDefaultCellStyle.Font = Theme.Body;
+            benefitsGrid.ColumnHeadersDefaultCellStyle.Font = Theme.BodyBold;
             // Alternating rows have their own cell style. Apply alignment at
             // formatting time so every currency value shares the same right edge.
             benefitsGrid.CellFormatting += (s, e) =>
             {
-                if (e.RowIndex < 0 || e.ColumnIndex < 0 ||
-                    benefitsGrid.Columns[e.ColumnIndex].Name != "Default Amount") return;
-                e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                e.CellStyle.Padding = new Padding(10, 0, 14, 0);
-                e.CellStyle.Format = "₱#,##0.00";
+                if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
+                e.CellStyle.Font = Theme.Body;
+                if (benefitsGrid.Columns[e.ColumnIndex].Name == "Default Amount")
+                {
+                    e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    e.CellStyle.Padding = new Padding(10, 0, 14, 0);
+                    e.CellStyle.Format = "₱#,##0.00";
+                }
             };
             benefitsEmptyState = new Label
             {

@@ -69,9 +69,14 @@ namespace PAYROLL.UI
             {
                 int iconSize = Math.Min(24, Math.Max(16, Height / 3));
                 int iconX = (Width - iconSize) / 2;
-                Icons.Draw(g, ActionIcon.Value, new Rectangle(iconX, 8, iconSize, iconSize), ForeColor, 1.7f);
+                int gap = 6;
+                int textHeight = TextRenderer.MeasureText(Text, Font, Size.Empty,
+                    TextFormatFlags.SingleLine | TextFormatFlags.NoPadding).Height;
+                int contentHeight = iconSize + gap + textHeight;
+                int contentTop = Math.Max(4, (Height - contentHeight) / 2);
+                Icons.Draw(g, ActionIcon.Value, new Rectangle(iconX, contentTop, iconSize, iconSize), ForeColor, 1.7f);
                 TextRenderer.DrawText(g, Text, Font,
-                    new Rectangle(4, 8 + iconSize, Width - 8, Height - iconSize - 8), ForeColor,
+                    new Rectangle(4, contentTop + iconSize + gap, Width - 8, textHeight + 2), ForeColor,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
                 return;
             }
