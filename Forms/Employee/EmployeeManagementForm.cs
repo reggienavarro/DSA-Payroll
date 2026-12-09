@@ -33,7 +33,7 @@ namespace PAYROLL
             SuspendLayout();
             Controls.Clear();
             BackColor = Theme.Bg;
-            Padding = new Padding(18);
+            Padding = new Padding(24);
 
             var layout = new TableLayoutPanel
             {
@@ -43,29 +43,32 @@ namespace PAYROLL
                 BackColor = Theme.Bg,
                 Margin = Padding.Empty
             };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 34f));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 66f));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 31f));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 69f));
 
-            var formCard = new Panel
+            var formCard = new RoundedPanel
             {
                 Dock = DockStyle.Fill,
                 BackColor = Color.White,
-                Padding = new Padding(20),
-                Margin = new Padding(0, 0, 16, 0)
+                BorderColor = Theme.CardBorder,
+                CornerRadius = 12,
+                Shadow = false,
+                Padding = new Padding(22),
+                Margin = new Padding(0, 0, 14, 0)
             };
             var formFlow = new FlowLayoutPanel
             {
                 Dock = DockStyle.Fill,
                 FlowDirection = FlowDirection.TopDown,
                 WrapContents = false,
-                AutoScroll = false,
+                AutoScroll = true,
                 BackColor = Color.White,
-                Padding = new Padding(0, 0, 6, 0)
+                Padding = new Padding(0, 0, 2, 8)
             };
             formCard.Controls.Add(formFlow);
 
-            AddText(formFlow, "Add or edit employee", Theme.H2, Theme.TextDark, 32);
-            AddText(formFlow, "Employee information", Theme.Small, Theme.TextGray, 26);
+            AddText(formFlow, "Employee profile", Theme.H2, Theme.TextDark, 32);
+            AddText(formFlow, "Create a staff record or select a row to update an existing employee.", Theme.Small, Theme.TextGray, 42);
             AddField(formFlow, "Employee ID", txtEmployeeID);
             AddField(formFlow, "Full name", txtEmployeeName);
             AddField(formFlow, "Position", txtPosition);
@@ -122,7 +125,11 @@ namespace PAYROLL
             actions.Controls.Add(btnClear);
             formFlow.Controls.Add(actions);
 
-            var listCard = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(18) };
+            var listCard = new RoundedPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.White, BorderColor = Theme.CardBorder,
+                CornerRadius = 12, Shadow = false, Padding = new Padding(1)
+            };
             var listLayout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -131,31 +138,50 @@ namespace PAYROLL
                 BackColor = Color.White,
                 Margin = Padding.Empty
             };
-            listLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-            listLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+            listLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 64));
+            listLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 56));
             listLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             listCard.Controls.Add(listLayout);
 
+            var directoryHeader = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(20, 10, 20, 8) };
             var listTitle = new Label
             {
-                Text = "Employee list",
-                Dock = DockStyle.Fill,
+                Text = "Employee directory",
+                Location = new Point(20, 9), Size = new Size(300, 24),
                 Font = Theme.H2,
                 ForeColor = Theme.TextDark,
-                TextAlign = ContentAlignment.MiddleLeft,
                 BackColor = Color.White
             };
-            listLayout.Controls.Add(listTitle, 0, 0);
+            var listNote = new Label
+            {
+                Text = "Select an employee to view or update their profile.",
+                Location = new Point(20, 34), Size = new Size(470, 18), Font = Theme.Small,
+                ForeColor = Theme.TextGray, BackColor = Color.White, AutoEllipsis = true
+            };
+            directoryHeader.Controls.Add(listTitle);
+            directoryHeader.Controls.Add(listNote);
+            listLayout.Controls.Add(directoryHeader, 0, 0);
 
             searchBox = new TextBox
             {
-                Dock = DockStyle.Fill,
+                BorderStyle = BorderStyle.None,
                 Font = Theme.Body,
                 PlaceholderText = "Search by employee name, ID, department, or position...",
-                Margin = new Padding(0, 6, 0, 8)
+                BackColor = Color.White,
+                Location = new Point(14, 9),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
             };
             searchBox.TextChanged += (s, e) => ApplyEmployeeSearch();
-            listLayout.Controls.Add(searchBox, 0, 1);
+            var searchHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(20, 6, 20, 8) };
+            var searchShell = new RoundedPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.White, BorderColor = Theme.CardBorder,
+                SurroundColor = Color.White, CornerRadius = 8, Shadow = false
+            };
+            searchShell.Controls.Add(searchBox);
+            searchShell.Resize += (s, e) => searchBox.Width = Math.Max(0, searchShell.ClientSize.Width - 28);
+            searchHost.Controls.Add(searchShell);
+            listLayout.Controls.Add(searchHost, 0, 1);
 
             dgvPayroll.Dock = DockStyle.Fill;
             dgvPayroll.ReadOnly = true;
@@ -205,6 +231,18 @@ namespace PAYROLL
             TextBoxStyle(txtBasicSalary);
             txtEmployeeID.ReadOnly = false;
             txtBasicSalary.ReadOnly = false;
+
+            // Let the form fields use the available width instead of leaving a
+            // large, accidental blank area in the editor card.
+            formFlow.Resize += (s, e) =>
+            {
+                int contentWidth = Math.Max(260, formFlow.ClientSize.Width - formFlow.Padding.Horizontal - 4);
+                foreach (Control control in formFlow.Controls)
+                {
+                    if (control is FlowLayoutPanel) continue;
+                    control.Width = contentWidth;
+                }
+            };
         }
 
         private static void AddText(Control parent, string text, Font font, Color color, int height)
@@ -228,31 +266,64 @@ namespace PAYROLL
             var group = new Panel
             {
                 Width = 330,
-                Height = 68,
+                Height = 72,
                 BackColor = Color.White,
-                Margin = new Padding(0, 0, 0, 2)
+                Margin = new Padding(0, 0, 0, 6)
             };
             group.Controls.Add(new Label
             {
                 Text = caption,
                 Location = new Point(0, 0),
-                Size = new Size(320, 22),
+                Size = new Size(320, 20),
                 Font = Theme.SmallBold,
                 ForeColor = Theme.TextGray,
                 BackColor = Color.White
             });
-            input.Location = new Point(0, 25);
-            input.Width = 310;
-            input.Height = 32;
-            group.Controls.Add(input);
+            var shell = new RoundedPanel
+            {
+                Location = new Point(0, 24), Size = new Size(310, 38),
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                BackColor = Color.White, BorderColor = Theme.CardBorder,
+                SurroundColor = Color.White, CornerRadius = 8, Shadow = false
+            };
+            if (input is TextBox textBox)
+            {
+                textBox.BorderStyle = BorderStyle.None;
+                textBox.BackColor = Color.White;
+                textBox.Location = new Point(12, (shell.Height - textBox.PreferredHeight) / 2);
+                textBox.Width = shell.Width - 24;
+                textBox.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Top;
+                textBox.Enter += (s, e) => { shell.BorderColor = Theme.Accent; shell.Invalidate(); };
+                textBox.Leave += (s, e) => { shell.BorderColor = Theme.CardBorder; shell.Invalidate(); };
+            }
+            else if (input is ComboBox combo)
+            {
+                combo.FlatStyle = FlatStyle.Flat;
+                combo.BackColor = Color.White;
+                combo.Location = new Point(8, 4);
+                combo.Width = shell.Width - 16;
+                combo.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                combo.Enter += (s, e) => { shell.BorderColor = Theme.Accent; shell.Invalidate(); };
+                combo.Leave += (s, e) => { shell.BorderColor = Theme.CardBorder; shell.Invalidate(); };
+            }
+            else if (input is DateTimePicker picker)
+            {
+                picker.CalendarForeColor = Theme.TextDark;
+                picker.CalendarMonthBackground = Color.White;
+                picker.Location = new Point(8, 5);
+                picker.Width = shell.Width - 16;
+                picker.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+            }
+            shell.Controls.Add(input);
+            group.Controls.Add(shell);
             parent.Controls.Add(group);
         }
 
         private static void TextBoxStyle(TextBox box)
         {
             box.Font = Theme.Body;
-            box.BorderStyle = BorderStyle.FixedSingle;
-            box.Margin = new Padding(0, 2, 0, 10);
+            box.BorderStyle = BorderStyle.None;
+            box.Margin = Padding.Empty;
         }
 
         private static void StyleActionButton(Button button, string text, Color color)
@@ -261,10 +332,22 @@ namespace PAYROLL
             button.Size = new Size(132, 38);
             button.Margin = new Padding(0, 0, 8, 0);
             button.FlatStyle = FlatStyle.Flat;
-            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.BorderSize = color == Color.FromArgb(238, 241, 245) ? 1 : 0;
+            button.FlatAppearance.BorderColor = Theme.CardBorder;
+            button.FlatAppearance.MouseOverBackColor = color == Color.FromArgb(238, 241, 245)
+                ? Color.White : Gfx.Lighten(color, 0.08f);
+            button.FlatAppearance.MouseDownBackColor = color == Color.FromArgb(238, 241, 245)
+                ? Theme.AccentSoft : Theme.AccentDark;
             button.BackColor = color;
             button.ForeColor = color == Color.FromArgb(238, 241, 245) ? Theme.TextDark : Color.White;
             button.Font = Theme.SmallBold;
+            void RoundButton()
+            {
+                using var path = Gfx.Round(new RectangleF(0, 0, Math.Max(1, button.Width - 1), Math.Max(1, button.Height - 1)), 8);
+                button.Region = new Region(path);
+            }
+            button.Resize += (s, e) => RoundButton();
+            RoundButton();
         }
 
         private void LoadDepartments()

@@ -62,6 +62,7 @@ namespace PAYROLL
     {
         public string BenefitName = "";
         public decimal Amount;
+        public string Source = "Company policy";
     }
 
     // Company-wide starting values for a new payslip. These are defaults for

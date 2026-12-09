@@ -51,7 +51,7 @@ namespace PAYROLL.UI
 
             var textColor = Active
                 ? TopNavigation ? Theme.AccentDark : Color.White
-                : hover && !TopNavigation ? Theme.TextDark : inactiveColor;
+                : hover && !TopNavigation ? Color.White : inactiveColor;
             int textX = TopNavigation ? 33 : 48;
             TextRenderer.DrawText(g, Text, Font, new Rectangle(textX, 0, Width - textX - 6, Height),
                 textColor, TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);

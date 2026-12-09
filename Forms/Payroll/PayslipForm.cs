@@ -72,8 +72,6 @@ namespace PAYROLL
 
             if (payslipFormat.IncludeCompanyBenefits)
                 BuildBenefitSection(content, ref y);
-            if (payslipFormat.IncludeIndividualEarning)
-                BuildIndividualEarningSection(content, ref y);
 
             var earningRows = new List<(string key, string label, decimal defaultValue)>();
             if (payslipFormat.IncludeOvertime) earningRows.Add(("totalOtPay", "Total OT Pay", 0m));
@@ -408,51 +406,6 @@ namespace PAYROLL
                 field.Text = value.ToString("0.00");
         }
 
-        private void BuildIndividualEarningSection(Panel content, ref int y)
-        {
-            var header = new Label
-            {
-                Text = "INDIVIDUAL EARNING", Font = Theme.BodyBold, ForeColor = Theme.Accent,
-                AutoSize = true, Location = new Point(20, y), BackColor = Theme.Bg
-            };
-            content.Controls.Add(header);
-            y += 26;
-
-            var card = new RoundedPanel
-            {
-                Location = new Point(20, y), Size = new Size(560, 82), SurroundColor = Theme.Bg
-            };
-            var note = new Label
-            {
-                Text = "For one employee only — for example, site incentive or project bonus.",
-                Font = Theme.Small, ForeColor = Theme.TextGray, AutoSize = true,
-                Location = new Point(16, 10), BackColor = Color.White
-            };
-            var name = new TextBox
-            {
-                Location = new Point(16, 35), Width = 330, PlaceholderText = "Earning description", Font = Theme.Body
-            };
-            var amount = new TextBox
-            {
-                Location = new Point(440, 35), Width = 104, Text = "0.00",
-                TextAlign = HorizontalAlignment.Right, Font = Theme.Body, BorderStyle = BorderStyle.FixedSingle
-            };
-            var peso = new Label
-            {
-                Text = "₱", Font = Theme.Body, ForeColor = Theme.TextGray, AutoSize = true,
-                Location = new Point(420, 39), BackColor = Color.White
-            };
-            amount.TextChanged += (s, e) => RecomputeAll();
-            fields["individualEarningName"] = name;
-            fields["individualEarningAmount"] = amount;
-            card.Controls.Add(note);
-            card.Controls.Add(name);
-            card.Controls.Add(peso);
-            card.Controls.Add(amount);
-            content.Controls.Add(card);
-            y += card.Height + 10;
-        }
-
         private Label AddHighlightRow(Panel content, ref int y, string label, bool big = false)
         {
             var bg = new Panel { Location = new Point(20, y), Size = new Size(560, big ? 48 : 36), BackColor = Theme.AccentDark };
@@ -497,7 +450,7 @@ namespace PAYROLL
 
             decimal total = ParseField("basicPay") + ParseField("totalOtPay") +
                 ParseField("regHolPayPrem") + ParseField("spHolPayPrem") + ParseField("leaveWithPay") + ParseField("adjustment") +
-                ParseField("individualEarningAmount");
+                0m;
             if (payslipFormat.IncludeCompanyBenefits)
                 foreach (var benefit in companyBenefits)
                     total += ParseField(BenefitFieldKey(benefit.BenefitId));
@@ -571,26 +524,9 @@ namespace PAYROLL
                     p.Benefits.Add(new PayslipBenefitItem
                     {
                         BenefitName = benefit.BenefitName,
-                        Amount = ParseField(BenefitFieldKey(benefit.BenefitId))
+                        Amount = ParseField(BenefitFieldKey(benefit.BenefitId)),
+                        Source = benefit.Source
                     });
-            string individualEarningName = fields.TryGetValue("individualEarningName", out var nameField)
-                ? nameField.Text.Trim() : "";
-            decimal individualEarningAmount = ParseField("individualEarningAmount");
-            if (individualEarningAmount > 0m)
-            {
-                if (individualEarningName.Length == 0)
-                {
-                    MessageBox.Show("Enter a description for the individual earning.", "Missing Info",
-                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-                p.Benefits.Add(new PayslipBenefitItem
-                {
-                    BenefitName = individualEarningName,
-                    Amount = individualEarningAmount
-                });
-            }
-
             try
             {
                 PayslipService.Create(p);

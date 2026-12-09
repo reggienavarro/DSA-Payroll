@@ -13,6 +13,12 @@ namespace PAYROLL.UI
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Color SurroundColor { get; set; } = Theme.Bg; 
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Color BorderColor { get; set; } = Color.Transparent;
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public int BorderWidth { get; set; }
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public Color PressedColor { get; set; } = Theme.AccentDark;
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool ShowPlus { get; set; }
         private bool hover, pressed;
 
@@ -38,13 +44,25 @@ namespace PAYROLL.UI
             g.Clear(SurroundColor);
 
             var rect = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
-            Color fill = pressed ? Theme.AccentDark : hover ? Gfx.Lighten(FillColor, 0.12f) : FillColor;
+            Color fill = pressed ? PressedColor : hover ? Gfx.Lighten(FillColor, 0.08f) : FillColor;
             using (var path = Gfx.Round(rect, Math.Min(Height / 2f, 10f)))
-            using (var b = new SolidBrush(fill)) g.FillPath(b, path);
+            using (var b = new SolidBrush(fill))
+            {
+                g.FillPath(b, path);
+                if (BorderWidth > 0 && BorderColor.A > 0)
+                {
+                    using var pen = new Pen(BorderColor, BorderWidth);
+                    g.DrawPath(pen, path);
+                }
+            }
 
-            var sz = TextRenderer.MeasureText(Text, Font);
+            var flags = TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter |
+                        TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
+            var textSize = TextRenderer.MeasureText(Text, Font, Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
             int iconW = ShowPlus ? 12 : 0;
-            int startX = Math.Max(0, (Width - sz.Width - iconW - 6) / 2);
+            int startX = Math.Max(0, (Width - textSize.Width - iconW - 6) / 2);
+            int textLeft = startX + iconW + 6;
             if (ShowPlus)
             {
                 using (var pen = new Pen(ForeColor, 1.8f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
@@ -55,8 +73,8 @@ namespace PAYROLL.UI
                 }
             }
             TextRenderer.DrawText(g, Text, Font,
-                new Rectangle(startX + iconW + 6, 0, sz.Width, Height), ForeColor,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter | TextFormatFlags.SingleLine);
+                new Rectangle(textLeft, 0, Math.Max(0, Math.Min(textSize.Width, Width - textLeft - 4)), Height),
+                ForeColor, flags);
         }
     }
 

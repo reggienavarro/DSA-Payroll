@@ -226,7 +226,8 @@ namespace PAYROLL
                     payslip.Benefits.Add(new PayslipBenefitItem
                     {
                         BenefitName = benefit.BenefitName,
-                        Amount = benefit.DefaultAmount
+                        Amount = benefit.DefaultAmount,
+                        Source = benefit.Source
                     });
             return payslip;
         }

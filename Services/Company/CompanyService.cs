@@ -33,6 +33,8 @@ namespace PAYROLL
         public int BenefitId;
         public string BenefitName = "";
         public decimal DefaultAmount;
+        // Explains why this company-wide pay item appears on a payslip.
+        public string Source = "Company policy";
     }
 
     public class PayslipFormatConfig
@@ -46,7 +48,6 @@ namespace PAYROLL
         public bool IncludeAttendanceBonus = true;
         public bool IncludeTenureBonus = true;
         public bool IncludeInternalCommission = true;
-        public bool IncludeIndividualEarning = true;
     }
 
     public static class CompanyService
@@ -69,8 +70,7 @@ namespace PAYROLL
                 IncludeAdjustment = Convert.ToBoolean(reader["IncludeAdjustment"]),
                 IncludeAttendanceBonus = Convert.ToBoolean(reader["IncludeAttendanceBonus"]),
                 IncludeTenureBonus = Convert.ToBoolean(reader["IncludeTenureBonus"]),
-                IncludeInternalCommission = Convert.ToBoolean(reader["IncludeInternalCommission"]),
-                IncludeIndividualEarning = Convert.ToBoolean(reader["IncludeIndividualEarning"])
+                IncludeInternalCommission = Convert.ToBoolean(reader["IncludeInternalCommission"])
             };
         }
 
@@ -84,7 +84,7 @@ namespace PAYROLL
                     IncludeRegularHoliday=@RegularHoliday, IncludeSpecialHoliday=@SpecialHoliday,
                     IncludePaidLeave=@PaidLeave, IncludeAdjustment=@Adjustment,
                     IncludeAttendanceBonus=@AttendanceBonus, IncludeTenureBonus=@TenureBonus,
-                    IncludeInternalCommission=@Commission, IncludeIndividualEarning=@Individual
+                    IncludeInternalCommission=@Commission
                 WHERE SettingsID=1", con);
             cmd.Parameters.AddWithValue("@Benefits", format.IncludeCompanyBenefits);
             cmd.Parameters.AddWithValue("@Overtime", format.IncludeOvertime);
@@ -95,7 +95,6 @@ namespace PAYROLL
             cmd.Parameters.AddWithValue("@AttendanceBonus", format.IncludeAttendanceBonus);
             cmd.Parameters.AddWithValue("@TenureBonus", format.IncludeTenureBonus);
             cmd.Parameters.AddWithValue("@Commission", format.IncludeInternalCommission);
-            cmd.Parameters.AddWithValue("@Individual", format.IncludeIndividualEarning);
             con.Open();
             cmd.ExecuteNonQuery();
         }
@@ -115,8 +114,7 @@ namespace PAYROLL
                     IncludeAdjustment TINYINT(1) NOT NULL DEFAULT 1,
                     IncludeAttendanceBonus TINYINT(1) NOT NULL DEFAULT 1,
                     IncludeTenureBonus TINYINT(1) NOT NULL DEFAULT 1,
-                    IncludeInternalCommission TINYINT(1) NOT NULL DEFAULT 1,
-                    IncludeIndividualEarning TINYINT(1) NOT NULL DEFAULT 1
+                    IncludeInternalCommission TINYINT(1) NOT NULL DEFAULT 1
                 )", con);
             table.ExecuteNonQuery();
             using var seed = new MySqlCommand("INSERT IGNORE INTO PayslipFormatSettings (SettingsID) VALUES (1)", con);
@@ -135,18 +133,22 @@ namespace PAYROLL
                 CREATE TABLE IF NOT EXISTS CompanyBenefits (
                     BenefitID INT AUTO_INCREMENT PRIMARY KEY,
                     BenefitName VARCHAR(120) NOT NULL UNIQUE,
-                    DefaultAmount DECIMAL(12,2) NOT NULL DEFAULT 0
+                    DefaultAmount DECIMAL(12,2) NOT NULL DEFAULT 0,
+                    Source VARCHAR(80) NOT NULL DEFAULT 'Company policy'
                 )", con))
                 benefits.ExecuteNonQuery();
+            EnsureBenefitColumn(con, "Source", "VARCHAR(80) NOT NULL DEFAULT 'Company policy'");
             using (var items = new MySqlCommand(@"
                 CREATE TABLE IF NOT EXISTS PayslipBenefitItems (
                     BenefitItemID INT AUTO_INCREMENT PRIMARY KEY,
                     PayslipID INT NOT NULL,
                     BenefitName VARCHAR(120) NOT NULL,
                     Amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+                    Source VARCHAR(80) NOT NULL DEFAULT 'Company policy',
                     INDEX IX_PayslipBenefitItems_PayslipID (PayslipID)
                 )", con))
                 items.ExecuteNonQuery();
+            EnsureBenefitItemColumn(con, "Source", "VARCHAR(80) NOT NULL DEFAULT 'Company policy'");
 
             if (!tableExisted)
                 SeedBenefitsFromLegacyDefaults(con);
@@ -220,6 +222,30 @@ namespace PAYROLL
             alter.ExecuteNonQuery();
         }
 
+        private static void EnsureBenefitColumn(MySqlConnection con, string column, string definition)
+        {
+            using var check = new MySqlCommand(@"
+                SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='CompanyBenefits' AND COLUMN_NAME=@Column", con);
+            check.Parameters.AddWithValue("@Column", column);
+            if (Convert.ToInt32(check.ExecuteScalar()) != 0) return;
+
+            using var alter = new MySqlCommand($"ALTER TABLE CompanyBenefits ADD COLUMN {column} {definition}", con);
+            alter.ExecuteNonQuery();
+        }
+
+        private static void EnsureBenefitItemColumn(MySqlConnection con, string column, string definition)
+        {
+            using var check = new MySqlCommand(@"
+                SELECT COUNT(*) FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='PayslipBenefitItems' AND COLUMN_NAME=@Column", con);
+            check.Parameters.AddWithValue("@Column", column);
+            if (Convert.ToInt32(check.ExecuteScalar()) != 0) return;
+
+            using var alter = new MySqlCommand($"ALTER TABLE PayslipBenefitItems ADD COLUMN {column} {definition}", con);
+            alter.ExecuteNonQuery();
+        }
+
         private static void SeedBenefitsFromLegacyDefaults(MySqlConnection con)
         {
             var values = new List<(string Name, decimal Amount)>();
@@ -257,7 +283,7 @@ namespace PAYROLL
             var list = new List<CompanyBenefit>();
             using var con = new MySqlConnection(AppConfig.ConnectionString);
             using var cmd = new MySqlCommand(
-                "SELECT BenefitID, BenefitName, DefaultAmount FROM CompanyBenefits ORDER BY BenefitName", con);
+                "SELECT BenefitID, BenefitName, DefaultAmount, Source FROM CompanyBenefits ORDER BY BenefitName", con);
             con.Open();
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
@@ -265,19 +291,21 @@ namespace PAYROLL
                 {
                     BenefitId = Convert.ToInt32(reader["BenefitID"]),
                     BenefitName = reader["BenefitName"].ToString() ?? "",
-                    DefaultAmount = Convert.ToDecimal(reader["DefaultAmount"])
+                    DefaultAmount = Convert.ToDecimal(reader["DefaultAmount"]),
+                    Source = reader["Source"].ToString() ?? "Company policy"
                 });
             return list;
         }
 
-        public static void AddBenefit(string name, decimal amount)
+        public static void AddBenefit(string name, decimal amount, string source = "Company policy")
         {
             EnsureBenefitsSchema();
             using var con = new MySqlConnection(AppConfig.ConnectionString);
             using var cmd = new MySqlCommand(
-                "INSERT INTO CompanyBenefits (BenefitName, DefaultAmount) VALUES (@Name, @Amount)", con);
+                "INSERT INTO CompanyBenefits (BenefitName, DefaultAmount, Source) VALUES (@Name, @Amount, @Source)", con);
             cmd.Parameters.AddWithValue("@Name", name);
             cmd.Parameters.AddWithValue("@Amount", amount);
+            cmd.Parameters.AddWithValue("@Source", string.IsNullOrWhiteSpace(source) ? "Company policy" : source.Trim());
             con.Open();
             cmd.ExecuteNonQuery();
         }

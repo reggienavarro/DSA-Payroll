@@ -14,10 +14,10 @@ namespace PAYROLL
     // working with zero edits.
     public class DashboardForm : Form
     {
-        private static readonly Font WorkspaceBody = new Font("Segoe UI", 12.5f);
-        private static readonly Font WorkspaceBodyBold = new Font("Segoe UI Semibold", 12.5f);
-        private static readonly Font WorkspaceSmall = new Font("Segoe UI", 11f);
-        private static readonly Font WorkspaceSmallBold = new Font("Segoe UI Semibold", 11f);
+        private static readonly Font WorkspaceBody = new Font("Segoe UI", 10.5f);
+        private static readonly Font WorkspaceBodyBold = new Font("Segoe UI Semibold", 10.5f);
+        private static readonly Font WorkspaceSmall = new Font("Segoe UI", 9.5f);
+        private static readonly Font WorkspaceSmallBold = new Font("Segoe UI Semibold", 9.5f);
 
         // ----- controls created in BuildMain() (assigned there, hence null!) -----
         private Label headerTitle = null!;

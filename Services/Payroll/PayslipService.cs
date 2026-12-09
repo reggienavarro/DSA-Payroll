@@ -79,11 +79,12 @@ namespace PAYROLL
             foreach (var benefit in p.Benefits)
             {
                 using var benefitCmd = new MySqlCommand(@"
-                    INSERT INTO PayslipBenefitItems (PayslipID, BenefitName, Amount)
-                    VALUES (@PayslipID, @BenefitName, @Amount)", con, transaction);
+                    INSERT INTO PayslipBenefitItems (PayslipID, BenefitName, Amount, Source)
+                    VALUES (@PayslipID, @BenefitName, @Amount, @Source)", con, transaction);
                 benefitCmd.Parameters.AddWithValue("@PayslipID", payslipId);
                 benefitCmd.Parameters.AddWithValue("@BenefitName", benefit.BenefitName);
                 benefitCmd.Parameters.AddWithValue("@Amount", benefit.Amount);
+                benefitCmd.Parameters.AddWithValue("@Source", benefit.Source);
                 benefitCmd.ExecuteNonQuery();
             }
 
@@ -169,7 +170,7 @@ namespace PAYROLL
                 cmd.Parameters.AddWithValue(parameter, payslips[i].PayslipId);
             }
             cmd.CommandText = $@"
-                SELECT PayslipID, BenefitName, Amount
+                SELECT PayslipID, BenefitName, Amount, Source
                 FROM PayslipBenefitItems
                 WHERE PayslipID IN ({string.Join(",", placeholders)})
                 ORDER BY BenefitItemID";
@@ -184,7 +185,8 @@ namespace PAYROLL
                 payslip.Benefits.Add(new PayslipBenefitItem
                 {
                     BenefitName = reader["BenefitName"].ToString() ?? "Benefit",
-                    Amount = Convert.ToDecimal(reader["Amount"])
+                    Amount = Convert.ToDecimal(reader["Amount"]),
+                    Source = reader["Source"].ToString() ?? "Company policy"
                 });
             }
         }

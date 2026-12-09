@@ -14,7 +14,9 @@ namespace PAYROLL.UI
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public Color SurroundColor { get; set; } = Theme.Bg;
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public bool Shadow { get; set; } = true;
+        // Flat outlined surfaces are more consistent and print better than a
+        // shadow on every card. Use a shadow only for a floating dialog.
+        public bool Shadow { get; set; } = false;
 
         public RoundedPanel()
         {

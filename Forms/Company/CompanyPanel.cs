@@ -13,12 +13,13 @@ namespace PAYROLL
     // its content area, the same way EmployeeManagementForm gets embedded for "Employee."
     public class CompanyPanel : Panel
     {
-        private static readonly Font CompanyBody = new Font("Segoe UI", 12.5f);
-        private static readonly Font CompanyBodyBold = new Font("Segoe UI Semibold", 12.5f);
-        private static readonly Font CompanySmall = new Font("Segoe UI", 11f);
-        private static readonly Font CompanySmallBold = new Font("Segoe UI Semibold", 11f);
+        private static readonly Font CompanyBody = new Font("Segoe UI", 10f);
+        private static readonly Font CompanyBodyBold = new Font("Segoe UI Semibold", 10f);
+        private static readonly Font CompanySmall = new Font("Segoe UI", 9.5f);
+        private static readonly Font CompanySmallBold = new Font("Segoe UI Semibold", 9.5f);
 
         private TextBox hourlyRateBox = null!, benefitNameBox = null!, benefitAmountBox = null!;
+        private ComboBox benefitSourceCombo = null!;
         private ComboBox payrollFrequencyCombo = null!;
         private ComboBox payrollModeCombo = null!;
         private Label payrollPolicyStatus = null!;
@@ -33,6 +34,9 @@ namespace PAYROLL
         private TextBox departmentName = null!;
         private readonly System.Windows.Forms.Timer calendarRefreshTimer = new() { Interval = 30000 };
         private TabControl companyTabs = null!;
+        private FlowLayoutPanel settingsNav = null!;
+        private readonly List<ModernButton> settingsNavButtons = new();
+        private Label benefitsEmptyState = null!;
         private readonly int? signedInEmployeeId;
         private readonly bool attendanceOnly;
         private readonly int? attendanceDepartmentScopeId;
@@ -46,10 +50,17 @@ namespace PAYROLL
             this.attendanceOnly = attendanceOnly;
             this.attendanceDepartmentScopeId = attendanceDepartmentScopeId;
             BackColor = Theme.Bg;
-            Padding = new Padding(24);
+            Padding = new Padding(30, 24, 30, 24);
             Font = CompanyBody;
 
-            companyTabs = new TabControl { Dock = DockStyle.Fill, Font = CompanyBody };
+            var content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+            settingsNav = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                BackColor = Theme.Bg, FlowDirection = FlowDirection.LeftToRight, WrapContents = true,
+                Padding = new Padding(0, 0, 0, 8)
+            };
+            companyTabs = new ModernTabControl { Dock = DockStyle.Fill, Font = CompanyBody };
             if (!attendanceOnly)
             {
                 companyTabs.TabPages.Add(BuildBenefitsTab());
@@ -59,7 +70,11 @@ namespace PAYROLL
             companyTabs.TabPages.Add(BuildCalendarTab());
             if (!attendanceOnly)
                 companyTabs.TabPages.Add(BuildDepartmentsTab());
-            Controls.Add(companyTabs);
+            BuildSettingsNavigation();
+            companyTabs.SelectedIndexChanged += (s, e) => UpdateSettingsNavigation();
+            content.Controls.Add(companyTabs);
+            content.Controls.Add(settingsNav);
+            Controls.Add(content);
 
             calendarRefreshTimer.Tick += (s, e) =>
             {
@@ -88,23 +103,132 @@ namespace PAYROLL
             base.Dispose(disposing);
         }
 
+        // A button strip is used instead of the standard Windows tab header.
+        // The underlying TabControl stays in place, so all existing tab content
+        // and event handlers keep working.
+        private void BuildSettingsNavigation()
+        {
+            settingsNavButtons.Clear();
+            foreach (TabPage page in companyTabs.TabPages)
+            {
+                int tabIndex = settingsNavButtons.Count;
+                var button = new ModernButton
+                {
+                    Text = page.Text,
+                    Size = new Size(page.Text == "Company Benefits" ? 154 : 138, 38),
+                    Margin = new Padding(0, 0, 8, 0),
+                    SurroundColor = Theme.Bg,
+                    BorderColor = Theme.CardBorder,
+                    BorderWidth = 1,
+                    FillColor = Color.White,
+                    PressedColor = Theme.AccentSoft,
+                    ForeColor = Theme.TextGray
+                };
+                button.Click += (s, e) => companyTabs.SelectedIndex = tabIndex;
+                settingsNavButtons.Add(button);
+                settingsNav.Controls.Add(button);
+            }
+            UpdateSettingsNavigation();
+        }
+
+        private void UpdateSettingsNavigation()
+        {
+            for (int i = 0; i < settingsNavButtons.Count; i++)
+            {
+                bool active = i == companyTabs.SelectedIndex;
+                var button = settingsNavButtons[i];
+                button.FillColor = active ? Theme.Accent : Color.White;
+                button.PressedColor = active ? Theme.AccentDark : Theme.AccentSoft;
+                button.BorderColor = active ? Theme.Accent : Theme.CardBorder;
+                button.ForeColor = active ? Color.White : Theme.TextGray;
+                button.Invalidate();
+            }
+        }
+
+        private static Panel BuildPageHeader(string title, string description)
+        {
+            var header = new Panel { Dock = DockStyle.Top, Height = 70, BackColor = Theme.Bg };
+            var titleLabel = new Label
+            {
+                Text = title, Dock = DockStyle.Top, Height = 30,
+                Font = Theme.H2, ForeColor = Theme.TextDark, BackColor = Theme.Bg
+            };
+            var descriptionLabel = new Label
+            {
+                Text = description, Dock = DockStyle.Fill, AutoEllipsis = true,
+                Font = CompanySmall, ForeColor = Theme.TextGray, BackColor = Theme.Bg
+            };
+            header.Controls.Add(descriptionLabel);
+            header.Controls.Add(titleLabel);
+            return header;
+        }
+
+        private static RoundedPanel BuildCard(int height = 0)
+        {
+            return new RoundedPanel
+            {
+                Dock = height > 0 ? DockStyle.Top : DockStyle.Fill,
+                Height = height,
+                Margin = new Padding(0, 0, 0, 14),
+                BackColor = Color.White,
+                BorderColor = Theme.CardBorder,
+                SurroundColor = Theme.Bg,
+                CornerRadius = 10,
+                Shadow = false
+            };
+        }
+
+        private static ModernButton BuildDangerButton(string text)
+        {
+            return new ModernButton
+            {
+                Text = text,
+                FillColor = Color.White,
+                ForeColor = Theme.RedText,
+                BorderColor = Color.FromArgb(254, 202, 202),
+                BorderWidth = 1,
+                PressedColor = Theme.RedBg,
+                SurroundColor = Color.White
+            };
+        }
+
+        private static void StylePicker(ComboBox picker)
+        {
+            picker.Font = CompanyBody;
+            picker.BackColor = Color.White;
+            picker.ForeColor = Theme.TextDark;
+            picker.FlatStyle = FlatStyle.Flat;
+            picker.Height = 36;
+            picker.DropDownStyle = ComboBoxStyle.DropDownList;
+        }
+
         private TabPage BuildPayslipFormatTab()
         {
-            var page = new TabPage("Payslip Format") { BackColor = Theme.Bg, Padding = new Padding(20) };
-            var heading = new Label
+            var page = new TabPage("Payslip Format")
             {
-                Text = "Payslip format", Font = Theme.H2, ForeColor = Theme.TextDark,
-                Dock = DockStyle.Top, Height = 38, BackColor = Theme.Bg
+                BackColor = Theme.Bg, Padding = Padding.Empty, AutoScroll = true
             };
-            var note = new Label
+            var formatCard = BuildCard(310);
+            formatCard.Padding = new Padding(1);
+            var cardHeader = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Color.White, Padding = new Padding(18, 10, 18, 0) };
+            cardHeader.Controls.Add(new Label
             {
-                Text = "Choose the optional items your company uses. Basic pay and statutory deductions remain included for accurate payroll records.",
-                Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Top, Height = 38, BackColor = Theme.Bg
+                Text = "Included pay items", Location = new Point(18, 10), Size = new Size(300, 22),
+                Font = CompanyBodyBold, ForeColor = Theme.TextDark, BackColor = Color.White
+            });
+            var cardDescription = new Label
+            {
+                Text = "Basic pay and statutory deductions are always included for accurate payroll records.",
+                Location = new Point(18, 33), Size = new Size(760, 19), AutoEllipsis = true, Font = CompanySmall,
+                ForeColor = Theme.TextGray, BackColor = Color.White
             };
+            cardHeader.Controls.Add(cardDescription);
+            cardHeader.Resize += (s, e) =>
+                cardDescription.Width = Math.Max(0, cardHeader.ClientSize.Width - cardDescription.Left - 18);
             var checklist = new FlowLayoutPanel
             {
-                Dock = DockStyle.Top, Height = 210, FlowDirection = FlowDirection.TopDown,
-                WrapContents = true, BackColor = Color.White, Padding = new Padding(16)
+                Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+                WrapContents = true, BackColor = Color.White, Padding = new Padding(18, 8, 18, 8)
             };
             AddFormatCheck(checklist, "companyBenefits", "Company benefits for all employees");
             AddFormatCheck(checklist, "overtime", "Overtime pay");
@@ -115,29 +239,53 @@ namespace PAYROLL
             AddFormatCheck(checklist, "attendanceBonus", "Attendance bonus");
             AddFormatCheck(checklist, "tenureBonus", "Tenure bonus");
             AddFormatCheck(checklist, "commission", "Internal commission");
-            AddFormatCheck(checklist, "individualEarning", "Individual employee earning / incentive");
 
-            var individualNote = new Label
-            {
-                Text = "Individual earning is for one employee only, such as a site incentive or performance incentive. It does not become a company-wide default.",
-                Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Top, Height = 42,
-                Padding = new Padding(0, 10, 0, 0), BackColor = Theme.Bg
-            };
             var save = new ModernButton
             {
-                Text = "Save Payslip Format", Dock = DockStyle.Top, Height = 38,
-                Size = new Size(190, 38), SurroundColor = Theme.Bg
+                Text = "Save Payslip Format", Size = new Size(190, 36), SurroundColor = Color.White
             };
             save.Click += (s, e) => SavePayslipFormat();
-            var actionBar = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.Bg };
-            save.Location = new Point(0, 5);
+            var actionBar = new Panel { Dock = DockStyle.Bottom, Height = 56, BackColor = Color.White, Padding = new Padding(18, 10, 18, 10) };
+            save.Location = new Point(18, 10);
             actionBar.Controls.Add(save);
-
-            page.Controls.Add(actionBar);
-            page.Controls.Add(individualNote);
-            page.Controls.Add(checklist);
-            page.Controls.Add(note);
-            page.Controls.Add(heading);
+            var actionNote = new Label
+            {
+                Text = "Company pay items are configured once and then used consistently for every generated payslip.",
+                Location = new Point(220, 18), Size = new Size(760, 20), AutoEllipsis = true, Font = CompanySmall,
+                ForeColor = Theme.TextGray, BackColor = Color.White
+            };
+            actionBar.Controls.Add(actionNote);
+            var managePayItems = new ModernButton
+            {
+                Text = "Manage pay items", Dock = DockStyle.Right, Width = 156,
+                FillColor = Theme.AccentSoft, ForeColor = Theme.AccentDark,
+                PressedColor = Theme.NavyHover, BorderColor = Theme.AccentSoft, BorderWidth = 1,
+                SurroundColor = Color.White
+            };
+            managePayItems.Click += (s, e) => companyTabs.SelectedIndex = 0;
+            actionBar.Controls.Add(managePayItems);
+            actionBar.Resize += (s, e) =>
+                actionNote.Width = Math.Max(0, actionBar.ClientSize.Width - actionNote.Left - managePayItems.Width - 24);
+            bool singleColumnFormat = false;
+            checklist.Resize += (s, e) =>
+            {
+                bool shouldUseSingleColumn = checklist.ClientSize.Width < 760;
+                if (singleColumnFormat != shouldUseSingleColumn)
+                {
+                    singleColumnFormat = shouldUseSingleColumn;
+                    checklist.WrapContents = !singleColumnFormat;
+                    formatCard.Height = singleColumnFormat ? 480 : 310;
+                }
+                foreach (var check in payslipFormatChecks.Values)
+                    check.Width = singleColumnFormat
+                        ? Math.Max(0, checklist.ClientSize.Width - checklist.Padding.Horizontal - 16)
+                        : 330;
+            };
+            formatCard.Controls.Add(checklist);
+            formatCard.Controls.Add(actionBar);
+            formatCard.Controls.Add(cardHeader);
+            page.Controls.Add(formatCard);
+            page.Controls.Add(BuildPageHeader("Payslip format", "Choose the pay items your company uses. The settings affect new payslips only, never saved payroll records."));
             return page;
         }
 
@@ -168,7 +316,6 @@ namespace PAYROLL
                 payslipFormatChecks["attendanceBonus"].Checked = format.IncludeAttendanceBonus;
                 payslipFormatChecks["tenureBonus"].Checked = format.IncludeTenureBonus;
                 payslipFormatChecks["commission"].Checked = format.IncludeInternalCommission;
-                payslipFormatChecks["individualEarning"].Checked = format.IncludeIndividualEarning;
             }
             catch (Exception ex)
             {
@@ -191,8 +338,7 @@ namespace PAYROLL
                     IncludeAdjustment = payslipFormatChecks["adjustment"].Checked,
                     IncludeAttendanceBonus = payslipFormatChecks["attendanceBonus"].Checked,
                     IncludeTenureBonus = payslipFormatChecks["tenureBonus"].Checked,
-                    IncludeInternalCommission = payslipFormatChecks["commission"].Checked,
-                    IncludeIndividualEarning = payslipFormatChecks["individualEarning"].Checked
+                    IncludeInternalCommission = payslipFormatChecks["commission"].Checked
                 });
                 MessageBox.Show("Payslip format saved. It applies when generating new payslips; existing payslips are preserved.",
                     "Payslip Format", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -206,62 +352,53 @@ namespace PAYROLL
 
         private TabPage BuildPayrollPolicyTab()
         {
-            var page = new TabPage("Payroll Release") { BackColor = Theme.Bg, Padding = new Padding(24) };
-            var heading = new Label
-            {
-                Text = "Default payroll release", Font = Theme.H2, ForeColor = Theme.TextDark,
-                Dock = DockStyle.Top, Height = 42, BackColor = Theme.Bg
-            };
-            var explanation = new Label
-            {
-                Text = "Choose the regular payroll frequency and whether payslips release automatically after each cutoff or wait for manual review.",
-                Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
-                Height = 42, BackColor = Theme.Bg
-            };
-            var choices = new Panel { Dock = DockStyle.Top, Height = 138, BackColor = Theme.Bg };
+            var page = new TabPage("Payroll Release") { BackColor = Theme.Bg, Padding = Padding.Empty };
+            var policyCard = BuildCard(218);
+            policyCard.Padding = new Padding(18, 16, 18, 14);
+            var choices = new Panel { Dock = DockStyle.Top, Height = 126, BackColor = Color.White };
             choices.Controls.Add(new Label
             {
-                Text = "Company release frequency", Font = CompanyBodyBold, ForeColor = Theme.TextDark,
-                Location = new Point(0, 5), Size = new Size(250, 24), BackColor = Theme.Bg
+                Text = "PAYROLL FREQUENCY", Font = CompanySmallBold, ForeColor = Theme.TextDark,
+                Location = new Point(0, 0), Size = new Size(280, 20), BackColor = Color.White
             });
             payrollFrequencyCombo = new ComboBox
             {
-                Location = new Point(0, 34), Width = 340, DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = CompanyBody
+                Location = new Point(0, 25), Width = 360
             };
+            StylePicker(payrollFrequencyCombo);
             payrollFrequencyCombo.Items.Add(new PayrollPeriodOption(7, "Every 7 days (weekly)"));
             payrollFrequencyCombo.Items.Add(new PayrollPeriodOption(15, "Every 15 days (semi-monthly: 1–15 / 16–end)"));
             payrollFrequencyCombo.Items.Add(new PayrollPeriodOption(30, "Every 1 month (calendar month)"));
             choices.Controls.Add(new Label
             {
-                Text = "Payroll processing mode", Font = CompanyBodyBold, ForeColor = Theme.TextDark,
-                Location = new Point(0, 70), Size = new Size(260, 24), BackColor = Theme.Bg
+                Text = "PROCESSING MODE", Font = CompanySmallBold, ForeColor = Theme.TextDark,
+                Location = new Point(390, 0), Size = new Size(260, 20), BackColor = Color.White
             });
             payrollModeCombo = new ComboBox
             {
-                Location = new Point(0, 99), Width = 340, DropDownStyle = ComboBoxStyle.DropDownList,
-                Font = CompanyBody
+                Location = new Point(390, 25), Width = 360
             };
+            StylePicker(payrollModeCombo);
             payrollModeCombo.Items.Add(new PayrollModeOption(true, "Automatic release after cutoff"));
             payrollModeCombo.Items.Add(new PayrollModeOption(false, "Manual review and release"));
             var save = new ModernButton
             {
-                Text = "Save Payroll Policy", Location = new Point(355, 96), Size = new Size(190, 38),
-                SurroundColor = Theme.Bg
+                Text = "Save Payroll Policy", Location = new Point(0, 77), Size = new Size(184, 36),
+                SurroundColor = Color.White
             };
             save.Click += (s, e) => SavePayrollPolicy();
             payrollPolicyStatus = new Label
             {
-                Text = "", Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
-                Height = 48, BackColor = Theme.Bg
+                Text = "", Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Fill,
+                Padding = new Padding(0, 8, 0, 0), BackColor = Color.White
             };
             choices.Controls.Add(payrollFrequencyCombo);
             choices.Controls.Add(payrollModeCombo);
             choices.Controls.Add(save);
-            page.Controls.Add(payrollPolicyStatus);
-            page.Controls.Add(choices);
-            page.Controls.Add(explanation);
-            page.Controls.Add(heading);
+            policyCard.Controls.Add(payrollPolicyStatus);
+            policyCard.Controls.Add(choices);
+            page.Controls.Add(policyCard);
+            page.Controls.Add(BuildPageHeader("Payroll release", "Set the company cutoff frequency and choose whether completed payroll releases automatically or waits for review."));
             return page;
         }
 
@@ -326,62 +463,217 @@ namespace PAYROLL
         // ------------------------------------------------------------------
         private TabPage BuildBenefitsTab()
         {
-            var page = new TabPage("Company Benefits") { BackColor = Theme.Bg, Padding = new Padding(20) };
-            var info = new Label
+            var page = new TabPage("Company Benefits")
             {
-                Text = "Add company benefits and their default amounts. Each new payslip includes these benefits by default.",
-                Font = CompanySmall, ForeColor = Theme.TextGray, Dock = DockStyle.Top,
-                Height = 34, BackColor = Theme.Bg
+                BackColor = Theme.Bg, Padding = new Padding(0), AutoScroll = true
             };
-            var entryBar = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.Bg };
-            benefitNameBox = new TextBox { Location = new Point(0, 7), Width = 280, PlaceholderText = "Benefit name" };
-            benefitAmountBox = new TextBox { Location = new Point(290, 7), Width = 130, PlaceholderText = "Default amount" };
+            var setupCard = BuildCard(138);
+            setupCard.Padding = new Padding(18, 14, 18, 12);
+            var setupLayout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.White, ColumnCount = 2, RowCount = 1
+            };
+            setupLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
+            setupLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
+            setupLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+            var benefitSection = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(0, 0, 18, 0) };
+            var benefitFields = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1, BackColor = Color.White };
+            benefitFields.ColumnCount = 4;
+            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 43));
+            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 24));
+            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 18));
+            benefitFields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 15));
+            var benefitNameField = InputField.Create("BENEFIT NAME", false, new Size(250, 36), Point.Empty);
+            benefitNameBox = benefitNameField.box;
+            benefitNameBox.PlaceholderText = "e.g., Meal allowance";
+            benefitNameField.container.Dock = DockStyle.Fill;
+            benefitNameField.container.Margin = new Padding(0, 0, 8, 0);
+            var sourceField = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = new Padding(0, 0, 8, 0) };
+            benefitSourceCombo = new ComboBox { Dock = DockStyle.Top, Height = 36, Top = 24 };
+            StylePicker(benefitSourceCombo);
+            benefitSourceCombo.Items.AddRange(new object[]
+            {
+                "Company policy", "Attendance record", "Project / site work", "Management adjustment"
+            });
+            benefitSourceCombo.SelectedIndex = 0;
+            sourceField.Controls.Add(benefitSourceCombo);
+            sourceField.Controls.Add(new Label
+            {
+                Text = "PAY ITEM SOURCE", Dock = DockStyle.Top, Height = 22,
+                Font = CompanySmallBold, ForeColor = Theme.TextGray, BackColor = Color.White
+            });
+            var benefitAmountField = InputField.Create("DEFAULT AMOUNT (₱)", false, new Size(130, 36), Point.Empty);
+            benefitAmountBox = benefitAmountField.box;
+            benefitAmountBox.PlaceholderText = "0.00";
+            // Entry fields stay left-aligned so an amount is immediately visible
+            // beside the peso label. Saved currency in the table stays right-aligned.
+            benefitAmountBox.TextAlign = HorizontalAlignment.Left;
+            benefitAmountField.container.Dock = DockStyle.Fill;
+            benefitAmountField.container.Margin = new Padding(0, 0, 8, 0);
             var addBenefit = new ModernButton
             {
-                Text = "Add Benefit", Location = new Point(430, 4), Size = new Size(140, 36), SurroundColor = Theme.Bg
+                Text = "Add Benefit", Dock = DockStyle.Fill, ShowPlus = true,
+                Margin = new Padding(0, 23, 0, 10), SurroundColor = Color.White
             };
             addBenefit.Click += (s, e) => AddBenefit();
-            entryBar.Controls.Add(benefitNameBox);
-            entryBar.Controls.Add(benefitAmountBox);
-            entryBar.Controls.Add(addBenefit);
-
-            var settingsBar = new Panel { Dock = DockStyle.Top, Height = 48, BackColor = Theme.Bg };
-            var rateLabel = new Label
+            benefitFields.Controls.Add(benefitNameField.container, 0, 0);
+            benefitFields.Controls.Add(sourceField, 1, 0);
+            benefitFields.Controls.Add(benefitAmountField.container, 2, 0);
+            benefitFields.Controls.Add(addBenefit, 3, 0);
+            // Add the fill area first, then the heading. WinForms applies Dock
+            // layout by z-order; this keeps the heading visible above the fields.
+            benefitSection.Controls.Add(benefitFields);
+            benefitSection.Controls.Add(new Label
             {
-                Text = "Default hourly rate for new employees",
-                Location = new Point(0, 11), Size = new Size(260, 24),
-                Font = CompanyBody, ForeColor = Theme.TextDark
+                Text = "ADD A COMPANY BENEFIT", Dock = DockStyle.Top, Height = 23,
+                Font = CompanySmallBold, ForeColor = Theme.TextDark, BackColor = Color.White
+            });
+
+            bool stackedSetup = false;
+            var rateSection = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(18, 0, 0, 0) };
+            rateSection.Paint += (s, e) =>
+            {
+                using var pen = new Pen(Theme.CardBorder);
+                if (stackedSetup)
+                    e.Graphics.DrawLine(pen, 0, 0, rateSection.Width, 0);
+                else
+                    e.Graphics.DrawLine(pen, 0, 0, 0, rateSection.Height);
             };
-            hourlyRateBox = new TextBox { Location = new Point(270, 7), Width = 130, TextAlign = HorizontalAlignment.Right };
+            var rateHint = new Label
+            {
+                Text = "Used for newly added employees", Dock = DockStyle.Top, Height = 20,
+                Font = CompanySmall, ForeColor = Theme.TextGray, BackColor = Color.White
+            };
+            var rateFields = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            var hourlyRateField = InputField.Create("RATE (₱)", false, new Size(138, 36), Point.Empty);
+            hourlyRateBox = hourlyRateField.box;
+            hourlyRateBox.TextAlign = HorizontalAlignment.Left;
+            hourlyRateField.container.Location = new Point(0, 4);
+            hourlyRateField.container.Size = new Size(145, 65);
+            hourlyRateField.container.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             var saveRate = new ModernButton
             {
-                Text = "Save Rate", Location = new Point(410, 4), Size = new Size(120, 36), SurroundColor = Theme.Bg
+                Text = "Save Rate", Location = new Point(153, 27), Size = new Size(112, 36), SurroundColor = Color.White
             };
             saveRate.Click += (s, e) => SaveDefaultHourlyRate();
-            settingsBar.Controls.Add(rateLabel);
-            settingsBar.Controls.Add(hourlyRateBox);
-            settingsBar.Controls.Add(saveRate);
-
-            var deleteBar = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Theme.Bg };
-            var deleteBenefit = new ModernButton
+            rateFields.Controls.Add(hourlyRateField.container);
+            rateFields.Controls.Add(saveRate);
+            // Add the fill area before the docked labels, so all labels and
+            // numeric fields align in a single, non-overlapping column.
+            rateSection.Controls.Add(rateFields);
+            rateSection.Controls.Add(rateHint);
+            rateSection.Controls.Add(new Label
             {
-                Text = "Delete Selected Benefit", Location = new Point(0, 4), Size = new Size(205, 34),
-                SurroundColor = Theme.Bg,
-                FillColor = Color.FromArgb(229, 231, 235)
+                Text = "DEFAULT HOURLY RATE", Dock = DockStyle.Top, Height = 23,
+                Font = CompanySmallBold, ForeColor = Theme.TextDark, BackColor = Color.White
+            });
+            setupLayout.Controls.Add(benefitSection, 0, 0);
+            setupLayout.Controls.Add(rateSection, 1, 0);
+            setupCard.Controls.Add(setupLayout);
+            setupLayout.Resize += (s, e) =>
+            {
+                bool shouldStack = setupLayout.ClientSize.Width < 1020;
+                if (shouldStack == stackedSetup) return;
+                stackedSetup = shouldStack;
+                if (stackedSetup)
+                {
+                    setupCard.Height = 256;
+                    setupLayout.SuspendLayout();
+                    setupLayout.ColumnCount = 1;
+                    setupLayout.RowCount = 2;
+                    setupLayout.ColumnStyles.Clear();
+                    setupLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                    setupLayout.RowStyles.Clear();
+                    setupLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+                    setupLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+                    setupLayout.Controls.Remove(benefitSection);
+                    setupLayout.Controls.Remove(rateSection);
+                    benefitSection.Padding = Padding.Empty;
+                    rateSection.Padding = new Padding(0, 8, 0, 0);
+                    setupLayout.Controls.Add(benefitSection, 0, 0);
+                    setupLayout.Controls.Add(rateSection, 0, 1);
+                    setupLayout.ResumeLayout(true);
+                }
+                else
+                {
+                    setupCard.Height = 138;
+                    setupLayout.SuspendLayout();
+                    setupLayout.ColumnCount = 2;
+                    setupLayout.RowCount = 1;
+                    setupLayout.ColumnStyles.Clear();
+                    setupLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62));
+                    setupLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38));
+                    setupLayout.RowStyles.Clear();
+                    setupLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+                    setupLayout.Controls.Remove(benefitSection);
+                    setupLayout.Controls.Remove(rateSection);
+                    benefitSection.Padding = new Padding(0, 0, 18, 0);
+                    rateSection.Padding = new Padding(18, 0, 0, 0);
+                    setupLayout.Controls.Add(benefitSection, 0, 0);
+                    setupLayout.Controls.Add(rateSection, 1, 0);
+                    setupLayout.ResumeLayout(true);
+                }
+                rateSection.Invalidate();
             };
-            deleteBenefit.ForeColor = Theme.TextDark;
+            var gridCard = BuildCard();
+            gridCard.Padding = new Padding(1);
+            var gridHeader = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Color.White, Padding = new Padding(18, 10, 16, 8) };
+            var benefitsTitle = new Label
+            {
+                Text = "Default benefits", Location = new Point(18, 10), Size = new Size(280, 22), AutoEllipsis = true,
+                Font = CompanyBodyBold, ForeColor = Theme.TextDark, BackColor = Color.White
+            };
+            var benefitsDescription = new Label
+            {
+                Text = "These items are included only on future payslips.", Location = new Point(18, 32), Size = new Size(420, 18),
+                AutoEllipsis = true,
+                Font = CompanySmall, ForeColor = Theme.TextGray, BackColor = Color.White
+            };
+            gridHeader.Controls.Add(benefitsTitle);
+            gridHeader.Controls.Add(benefitsDescription);
+            var deleteBenefit = BuildDangerButton("Remove selected");
+            deleteBenefit.Dock = DockStyle.Right;
+            deleteBenefit.Width = 154;
             deleteBenefit.Click += (s, e) => DeleteSelectedBenefit();
-            deleteBar.Controls.Add(deleteBenefit);
+            gridHeader.Controls.Add(deleteBenefit);
 
+            var gridHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
             benefitsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
             GridStyle.Apply(benefitsGrid);
             benefitsGrid.DefaultCellStyle.Font = CompanyBody;
             benefitsGrid.ColumnHeadersDefaultCellStyle.Font = CompanyBodyBold;
-            page.Controls.Add(benefitsGrid);
-            page.Controls.Add(deleteBar);
-            page.Controls.Add(settingsBar);
-            page.Controls.Add(entryBar);
-            page.Controls.Add(info);
+            // Alternating rows have their own cell style. Apply alignment at
+            // formatting time so every currency value shares the same right edge.
+            benefitsGrid.CellFormatting += (s, e) =>
+            {
+                if (e.RowIndex < 0 || e.ColumnIndex < 0 ||
+                    benefitsGrid.Columns[e.ColumnIndex].Name != "Default Amount") return;
+                e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                e.CellStyle.Padding = new Padding(10, 0, 14, 0);
+                e.CellStyle.Format = "₱#,##0.00";
+            };
+            benefitsEmptyState = new Label
+            {
+                Dock = DockStyle.Fill, Text = "No company benefits configured yet.\r\nAdd the first default benefit above.",
+                TextAlign = ContentAlignment.MiddleCenter, Font = CompanyBody,
+                ForeColor = Theme.TextGray, BackColor = Color.White, Visible = false
+            };
+            gridHeader.Resize += (s, e) =>
+            {
+                deleteBenefit.Width = Math.Min(154, Math.Max(80, gridHeader.ClientSize.Width / 3));
+                int textWidth = Math.Max(0, gridHeader.ClientSize.Width - deleteBenefit.Width - 54);
+                benefitsTitle.Width = textWidth;
+                benefitsDescription.Width = textWidth;
+            };
+            gridHost.Controls.Add(benefitsEmptyState);
+            gridHost.Controls.Add(benefitsGrid);
+            gridCard.Controls.Add(gridHost);
+            gridCard.Controls.Add(gridHeader);
+
+            page.Controls.Add(gridCard);
+            page.Controls.Add(setupCard);
+            page.Controls.Add(BuildPageHeader("Company benefits", "Set the default benefits and hourly rate used when new employees or payslips are created."));
             return page;
         }
 
@@ -392,15 +684,22 @@ namespace PAYROLL
                 var benefits = CompanyService.ListBenefits();
                 var table = new DataTable();
                 table.Columns.Add("BenefitID", typeof(int));
-                table.Columns.Add("Benefit");
+                table.Columns.Add("Pay Item");
+                table.Columns.Add("Source");
                 table.Columns.Add("Default Amount", typeof(decimal));
                 foreach (var benefit in benefits)
-                    table.Rows.Add(benefit.BenefitId, benefit.BenefitName, benefit.DefaultAmount);
+                    table.Rows.Add(benefit.BenefitId, benefit.BenefitName, benefit.Source, benefit.DefaultAmount);
                 benefitsGrid.DataSource = table;
                 if (benefitsGrid.Columns["BenefitID"] is DataGridViewColumn idColumn)
                     idColumn.Visible = false;
                 if (benefitsGrid.Columns["Default Amount"] is DataGridViewColumn amountColumn)
-                    amountColumn.DefaultCellStyle.Format = "N2";
+                {
+                    amountColumn.DefaultCellStyle.Format = "₱#,##0.00";
+                    amountColumn.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    amountColumn.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+                }
+                benefitsGrid.Visible = table.Rows.Count > 0;
+                benefitsEmptyState.Visible = table.Rows.Count == 0;
                 hourlyRateBox.Text = CompanyService.GetPayrollDefaults().DefaultHourlyRate.ToString("0.00");
             }
             catch (Exception ex)
@@ -413,6 +712,7 @@ namespace PAYROLL
         private void AddBenefit()
         {
             string name = benefitNameBox.Text.Trim();
+            string source = benefitSourceCombo.SelectedItem?.ToString() ?? "Company policy";
             if (name.Length == 0 || !decimal.TryParse(benefitAmountBox.Text, out decimal amount) || amount < 0)
             {
                 MessageBox.Show("Enter a benefit name and a non-negative amount.", "Check benefit details",
@@ -421,7 +721,7 @@ namespace PAYROLL
             }
             try
             {
-                CompanyService.AddBenefit(name, amount);
+                CompanyService.AddBenefit(name, amount, source);
                 benefitNameBox.Clear();
                 benefitAmountBox.Clear();
                 LoadBenefits();
@@ -477,7 +777,7 @@ namespace PAYROLL
         // ------------------------------------------------------------------
         private TabPage BuildCalendarTab()
         {
-            var page = new TabPage("Calendar") { BackColor = Theme.Bg, Padding = new Padding(20) };
+            var page = new TabPage("Calendar") { BackColor = Theme.Bg, Padding = Padding.Empty };
             var layout = new TableLayoutPanel
             {
                 Dock = DockStyle.Fill,
@@ -517,7 +817,11 @@ namespace PAYROLL
                 MaxSelectionCount = 1,
                 CalendarDimensions = new Size(1, 1),
                 FirstDayOfWeek = Day.Sunday,
-                BackColor = Color.White
+                BackColor = Color.White,
+                ForeColor = Theme.TextDark,
+                TitleBackColor = Theme.Accent,
+                TitleForeColor = Color.White,
+                TrailingForeColor = Theme.TextGray
             };
             calendarMonth.DateChanged += (s, e) => LoadCalendar();
 
@@ -644,6 +948,7 @@ namespace PAYROLL
             layout.Controls.Add(details, 0, 1);
             layout.Controls.Add(calendarColumn, 1, 1);
             page.Controls.Add(layout);
+            page.Controls.Add(BuildPageHeader("Calendar & attendance", "Review company holidays, department attendance, overtime, and undertime records for a selected date."));
             return page;
         }
 
@@ -913,11 +1218,13 @@ namespace PAYROLL
                     int departmentId = department.DepartmentId;
                     int checkedInCount = checkInCounts.TryGetValue(departmentId, out int count) ? count : 0;
                     bool selected = selectedCalendarDepartmentId == departmentId;
-                    var card = new Panel
+                    var card = new RoundedPanel
                     {
                         Size = new Size(205, 76), Margin = new Padding(4),
                         BackColor = selected ? Color.FromArgb(239, 246, 255) : Color.White,
-                        BorderStyle = BorderStyle.FixedSingle, Cursor = Cursors.Hand, Tag = departmentId
+                        BorderColor = selected ? Theme.Accent : Theme.CardBorder,
+                        CornerRadius = 8, Shadow = false, SurroundColor = Color.White,
+                        Cursor = Cursors.Hand, Tag = departmentId
                     };
                     var name = new Label
                     {
@@ -958,6 +1265,11 @@ namespace PAYROLL
                 if (control is not Panel card || card.Tag is not int cardDepartmentId) continue;
                 bool selected = cardDepartmentId == departmentId;
                 card.BackColor = selected ? Color.FromArgb(239, 246, 255) : Color.White;
+                if (card is RoundedPanel rounded)
+                {
+                    rounded.BorderColor = selected ? Theme.Accent : Theme.CardBorder;
+                    rounded.Invalidate();
+                }
                 foreach (Control child in card.Controls)
                 {
                     child.ForeColor = selected ? Theme.Accent
@@ -1110,12 +1422,19 @@ namespace PAYROLL
         // ------------------------------------------------------------------
         private TabPage BuildDepartmentsTab()
         {
-            var page = new TabPage("Departments") { BackColor = Theme.Bg, Padding = new Padding(20) };
-            var toolbar = new Panel { Dock = DockStyle.Top, Height = 44, BackColor = Theme.Bg };
-            departmentName = new TextBox { Location = new Point(0, 6), Width = 260, PlaceholderText = "Department name" };
+            var page = new TabPage("Departments") { BackColor = Theme.Bg, Padding = Padding.Empty, AutoScroll = true };
+            var setupCard = BuildCard(102);
+            setupCard.Padding = new Padding(18, 13, 18, 12);
+            var toolbar = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            var departmentField = InputField.Create("DEPARTMENT NAME", false, new Size(320, 36), Point.Empty);
+            departmentName = departmentField.box;
+            departmentName.PlaceholderText = "e.g., Site Operations";
+            departmentField.container.Location = new Point(0, 0);
+            departmentField.container.Size = new Size(340, 68);
             var addBtn = new ModernButton
             {
-                Text = "Add", Location = new Point(270, 3), Size = new Size(90, 32), SurroundColor = Theme.Bg
+                Text = "Add Department", Location = new Point(350, 22), Size = new Size(150, 36),
+                SurroundColor = Color.White, ShowPlus = true
             };
             addBtn.Click += (s, e) =>
             {
@@ -1135,29 +1454,76 @@ namespace PAYROLL
                     MessageBox.Show("Could not add department: " + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 }
             };
-            toolbar.Controls.Add(departmentName);
+            toolbar.Resize += (s, e) =>
+            {
+                bool stackToolbar = toolbar.ClientSize.Width < 520;
+                if (stackToolbar)
+                {
+                    setupCard.Height = 150;
+                    departmentField.container.Location = new Point(0, 0);
+                    departmentField.container.Size = new Size(Math.Max(0, toolbar.ClientSize.Width), 68);
+                    addBtn.Location = new Point(0, 78);
+                    addBtn.Width = Math.Min(150, Math.Max(0, toolbar.ClientSize.Width));
+                }
+                else
+                {
+                    setupCard.Height = 102;
+                    departmentField.container.Location = new Point(0, 0);
+                    departmentField.container.Size = new Size(340, 68);
+                    addBtn.Location = new Point(350, 22);
+                    addBtn.Width = 150;
+                }
+            };
+            toolbar.Controls.Add(departmentField.container);
             toolbar.Controls.Add(addBtn);
 
-            var deleteBtn = new ModernButton
+            var gridCard = BuildCard();
+            gridCard.Padding = new Padding(1);
+            var gridHeader = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Color.White };
+            var departmentTitle = new Label
             {
-                Text = "Delete Selected", Dock = DockStyle.Top, Height = 32, SurroundColor = Theme.Bg,
-                FillColor = Color.FromArgb(229, 231, 235)
+                Text = "Company departments", Location = new Point(18, 10), Size = new Size(280, 22), AutoEllipsis = true,
+                Font = CompanyBodyBold, ForeColor = Theme.TextDark, BackColor = Color.White
             };
-            deleteBtn.ForeColor = Theme.TextDark;
+            var departmentDescription = new Label
+            {
+                Text = "Use departments to organize attendance, employee records, and payroll reporting.",
+                Location = new Point(18, 32), Size = new Size(620, 18), AutoEllipsis = true, Font = CompanySmall,
+                ForeColor = Theme.TextGray, BackColor = Color.White
+            };
+            gridHeader.Controls.Add(departmentTitle);
+            gridHeader.Controls.Add(departmentDescription);
+            var deleteBtn = BuildDangerButton("Remove selected");
+            deleteBtn.Dock = DockStyle.Right;
+            deleteBtn.Width = 154;
             deleteBtn.Click += (s, e) =>
             {
                 if (departmentsGrid.CurrentRow?.Cells["DepartmentID"].Value is not int id) return;
+                if (MessageBox.Show(this, "Remove this department? Employees remain in the system, but should be reassigned to another department.",
+                        "Remove Department", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
                 try { CompanyService.DeleteDepartment(id); LoadDepartments(); }
                 catch (Exception ex) { MessageBox.Show(ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+            };
+            gridHeader.Controls.Add(deleteBtn);
+            gridHeader.Resize += (s, e) =>
+            {
+                deleteBtn.Width = Math.Min(154, Math.Max(80, gridHeader.ClientSize.Width / 3));
+                int textWidth = Math.Max(0, gridHeader.ClientSize.Width - deleteBtn.Width - 54);
+                departmentTitle.Width = textWidth;
+                departmentDescription.Width = textWidth;
             };
             departmentsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
             GridStyle.Apply(departmentsGrid);
             departmentsGrid.DefaultCellStyle.Font = CompanyBody;
             departmentsGrid.ColumnHeadersDefaultCellStyle.Font = CompanyBodyBold;
 
-            page.Controls.Add(departmentsGrid);
-            page.Controls.Add(deleteBtn);
-            page.Controls.Add(toolbar);
+            gridCard.Controls.Add(departmentsGrid);
+            gridCard.Controls.Add(gridHeader);
+            setupCard.Controls.Add(toolbar);
+            page.Controls.Add(gridCard);
+            page.Controls.Add(setupCard);
+            page.Controls.Add(BuildPageHeader("Departments", "Create the departments used across your employee directory, attendance monitoring, and payroll reports."));
             return page;
         }
 

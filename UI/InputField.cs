@@ -26,7 +26,9 @@ namespace PAYROLL.UI
                 Location = new Point(0, 22),
                 Size = new Size(size.Width, size.Height),
                 CornerRadius = 10,
-                SurroundColor = Color.White
+                SurroundColor = Color.White,
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Shadow = false
             };
 
             var textBox = new TextBox
