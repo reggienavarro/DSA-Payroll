@@ -4,7 +4,7 @@ using System.Drawing.Drawing2D;
 
 namespace PAYROLL.UI
 {
-    public enum IconKind { Grid, Users, Card, Arrows, Chart, Sliders, Logout, Bell, Calendar, Bank, Plus, Line, Building }
+    public enum IconKind { Grid, Users, Card, Arrows, Chart, Sliders, Logout, Bell, Calendar, Bank, Plus, Line, Building, Search }
 
     internal static class Icons
     {
@@ -88,6 +88,10 @@ namespace PAYROLL.UI
                         for (int row = 0; row < 3; row++)
                             for (int col = 0; col < 2; col++)
                                 Box(g, pen, 8 + col * 5, 6.5f + row * 5, 3, 3);
+                        break;
+                    case IconKind.Search:
+                        g.DrawEllipse(pen, 4, 4, 11, 11);
+                        g.DrawLine(pen, 13, 13, 20, 20);
                         break;
                 }
             }

@@ -20,6 +20,10 @@ namespace PAYROLL.UI
         public Color PressedColor { get; set; } = Theme.AccentDark;
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         public bool ShowPlus { get; set; }
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public IconKind? ActionIcon { get; set; }
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        public bool IconAboveText { get; set; }
         private bool hover, pressed;
 
         public ModernButton()
@@ -60,6 +64,17 @@ namespace PAYROLL.UI
                         TextFormatFlags.SingleLine | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis;
             var textSize = TextRenderer.MeasureText(Text, Font, Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPadding);
+
+            if (IconAboveText && ActionIcon.HasValue)
+            {
+                int iconSize = Math.Min(24, Math.Max(16, Height / 3));
+                int iconX = (Width - iconSize) / 2;
+                Icons.Draw(g, ActionIcon.Value, new Rectangle(iconX, 8, iconSize, iconSize), ForeColor, 1.7f);
+                TextRenderer.DrawText(g, Text, Font,
+                    new Rectangle(4, 8 + iconSize, Width - 8, Height - iconSize - 8), ForeColor,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                return;
+            }
             int iconW = ShowPlus ? 12 : 0;
             int startX = Math.Max(0, (Width - textSize.Width - iconW - 6) / 2);
             int textLeft = startX + iconW + 6;

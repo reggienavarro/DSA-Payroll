@@ -123,7 +123,7 @@ namespace PAYROLL
             };
             var profile = new Panel
             {
-                Size = new Size(164, 44), Cursor = Cursors.Hand,
+                Size = new Size(150, 44), Cursor = Cursors.Hand,
                 BackColor = Color.White, Margin = new Padding(0, 0, 8, 0)
             };
             profile.Paint += (s, e) =>
@@ -134,11 +134,8 @@ namespace PAYROLL
                     new Rectangle(0, 2, 36, 36), Color.White,
                     TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
                 TextRenderer.DrawText(e.Graphics, username, Theme.BodyBold,
-                    new Rectangle(44, 2, 100, 36), Theme.TextDark,
+                    new Rectangle(44, 2, 106, 36), Theme.TextDark,
                     TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
-                TextRenderer.DrawText(e.Graphics, "v", Theme.SmallBold,
-                    new Rectangle(144, 2, 16, 36), Theme.TextGray,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             };
             var profileMenu = new ContextMenuStrip();
             profileMenu.Items.Add(new ToolStripMenuItem("Signed in as " + username) { Enabled = false });

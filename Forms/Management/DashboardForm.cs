@@ -29,6 +29,7 @@ namespace PAYROLL
         private DataGridView employeeGrid = null!;
         private RoundedPanel employeeSection = null!;
         private Label employeeCountLabel = null!;
+        private LinkLabel employeeViewAllLink = null!;
         private Label warningBanner = null!;
         private ProfileChip profileChip = null!;
         private NotificationBell bell = null!;
@@ -36,8 +37,8 @@ namespace PAYROLL
         private readonly System.Windows.Forms.Timer payrollReleaseTimer = new() { Interval = 300000 };
         private bool payrollReleaseRunning;
         private (int TicketLow, int TicketMedium, int TicketHigh, int Overtime, int Leave, int Undertime)? announcedNotifications;
-        private TopNavigationButton[] navButtons = Array.Empty<TopNavigationButton>();
-        private TopNavigationButton? leaveNavigationButton;
+        private SidebarButton[] navButtons = Array.Empty<SidebarButton>();
+        private SidebarButton? leaveNavigationButton;
 
         private readonly Panel contentHost = new Panel();      // dashboard view OR embedded EmployeeManagementForm
         private readonly Panel dashboardContent = new Panel(); // cards + charts + employee table
@@ -101,71 +102,162 @@ namespace PAYROLL
         }
 
         // ------------------------------------------------------------------
-        // TOP NAVIGATION
+        // MODERN APP SHELL — dark sidebar + search top bar
         // ------------------------------------------------------------------
         private void BuildTopNavigation()
         {
-            var topBar = new Panel { Dock = DockStyle.Top, Height = 74, BackColor = Color.White };
+            var sidebar = new Panel
+            {
+                Dock = DockStyle.Left, Width = 210, BackColor = Theme.Navy,
+                Padding = Padding.Empty
+            };
+            var brand = new Panel { Dock = DockStyle.Top, Height = 158, BackColor = Theme.Navy };
+            brand.Paint += (s, e) =>
+            {
+                using (var path = Gfx.Round(new RectangleF(27, 20, 48, 48), 14))
+                using (var b = new SolidBrush(Theme.AccentDark)) e.Graphics.FillPath(b, path);
+                Icons.Draw(e.Graphics, IconKind.Grid, new Rectangle(38, 31, 26, 26), Color.White, 1.9f);
+                TextRenderer.DrawText(e.Graphics, "PayrollPro", new Font("Segoe UI Semibold", 18f),
+                    new Point(27, 82), Color.White);
+                TextRenderer.DrawText(e.Graphics, "Manage. Pay. Grow.", Theme.Small,
+                    new Point(28, 111), Theme.SidebarText);
+            };
+
+            var items = new (string key, string text, IconKind icon)[]
+            {
+                ("overview", "Dashboard", IconKind.Grid),
+                ("employee", "Employees", IconKind.Users),
+                ("payroll", "Payroll", IconKind.Card),
+                ("reports", "Reports", IconKind.Chart),
+                ("company", "Settings", IconKind.Sliders),
+                ("tickets", "Tickets", IconKind.Bell),
+                ("attendance", "Attendance", IconKind.Calendar),
+                ("leave", "Leave Requests", IconKind.Calendar),
+            };
+
+            var nav = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+                WrapContents = false, AutoScroll = true, BackColor = Theme.Navy,
+                Padding = new Padding(0, 10, 0, 8)
+            };
+            nav.Controls.Add(new Label
+            {
+                Text = "WORKSPACE", Font = new Font("Segoe UI Semibold", 8.5f),
+                ForeColor = Color.FromArgb(120, 143, 180), BackColor = Theme.Navy,
+                Width = sidebar.Width - 32, Height = 22, Margin = new Padding(18, 0, 0, 2)
+            });
+            var buttons = new List<SidebarButton>();
+            for (int i = 0; i < items.Length; i++)
+            {
+                var it = items[i];
+                if (i == 5)
+                {
+                    nav.Controls.Add(new Label
+                    {
+                        Text = "MORE", Font = new Font("Segoe UI Semibold", 8.5f),
+                        ForeColor = Color.FromArgb(120, 143, 180), BackColor = Theme.Navy,
+                        Width = sidebar.Width - 32, Height = 22, Margin = new Padding(18, 9, 0, 2)
+                    });
+                }
+                var btn = new SidebarButton
+                {
+                    Text = it.text, Icon = it.icon, Tag = it.key,
+                    Font = Theme.BodyBold, Width = sidebar.Width, Height = 46,
+                    TopNavigation = false, Margin = Padding.Empty
+                };
+                btn.Click += (s, e) => Navigate(it.key);
+                nav.Controls.Add(btn);
+                buttons.Add(btn);
+                if (it.key == "leave") leaveNavigationButton = btn;
+            }
+            navButtons = buttons.ToArray();
+            navButtons[0].Active = true;
+
+            var sidebarFooter = new Panel { Dock = DockStyle.Bottom, Height = 132, BackColor = Theme.Navy };
+            var profilePanel = new Panel
+            {
+                Location = new Point(12, 4), Size = new Size(sidebar.Width - 24, 64),
+                BackColor = Theme.SidebarProfile, Cursor = Cursors.Hand
+            };
+            profilePanel.Paint += (s, e) =>
+            {
+                using var path = Gfx.Round(new RectangleF(0, 0, profilePanel.Width - 1, profilePanel.Height - 1), 12);
+                using var brush = new SolidBrush(Theme.SidebarProfile);
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                e.Graphics.FillPath(brush, path);
+                using var avatar = new SolidBrush(Color.FromArgb(238, 244, 255));
+                e.Graphics.FillEllipse(avatar, 12, 14, 36, 36);
+                TextRenderer.DrawText(e.Graphics, "R", new Font("Segoe UI Semibold", 15f),
+                    new Rectangle(12, 14, 36, 36), Theme.AccentDark,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(e.Graphics, CurrentUser, Theme.BodyBold,
+                    new Point(58, 13), Color.White);
+                TextRenderer.DrawText(e.Graphics, "Admin", Theme.Small,
+                    new Point(58, 35), Theme.SidebarText);
+                TextRenderer.DrawText(e.Graphics, "⌄", new Font("Segoe UI", 15f),
+                    new Rectangle(profilePanel.Width - 28, 20, 18, 22), Theme.SidebarText,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+            };
+            var sidebarProfileMenu = new ContextMenuStrip();
+            sidebarProfileMenu.Items.Add(new ToolStripMenuItem("Signed in as " + CurrentUser) { Enabled = false });
+            sidebarProfileMenu.Items.Add(new ToolStripSeparator());
+            var sidebarLogoutItem = new ToolStripMenuItem("Log out");
+            sidebarLogoutItem.Click += (s, e) => Logout();
+            sidebarProfileMenu.Items.Add(sidebarLogoutItem);
+            profilePanel.Click += (s, e) => sidebarProfileMenu.Show(profilePanel, new Point(0, profilePanel.Height));
+
+            var sidebarLogout = new SidebarButton
+            {
+                Text = "Logout", Icon = IconKind.Logout, Font = Theme.BodyBold,
+                Width = sidebar.Width, Height = 46, TopNavigation = false,
+                Margin = new Padding(0, 12, 0, 0)
+            };
+            sidebarLogout.Click += (s, e) => Logout();
+            sidebarFooter.Controls.Add(sidebarLogout);
+            sidebarFooter.Controls.Add(profilePanel);
+            sidebar.Controls.Add(nav);
+            sidebar.Controls.Add(sidebarFooter);
+            sidebar.Controls.Add(brand);
+
+            var topBar = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Color.White };
             topBar.Paint += (s, e) =>
             {
                 using var border = new Pen(Theme.CardBorder);
                 e.Graphics.DrawLine(border, 0, topBar.Height - 1, topBar.Width, topBar.Height - 1);
             };
-            var brand = new Panel { Dock = DockStyle.Left, Width = 158, BackColor = Color.White };
-            brand.Paint += (s, e) =>
+            var searchHost = new Panel
             {
-                using (var path = Gfx.Round(new RectangleF(20, 18, 38, 38), 10))
-                using (var b = new SolidBrush(Theme.Accent)) e.Graphics.FillPath(b, path);
-                TextRenderer.DrawText(e.Graphics, "P", Theme.H2, new Rectangle(20, 18, 38, 38), Color.White,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                TextRenderer.DrawText(e.Graphics, "PAYROLL", Theme.BodyBold,
-                    new Point(68, 27), Theme.TextDark);
+                Dock = DockStyle.Left, Width = 540, BackColor = Color.White,
+                Padding = new Padding(26, 18, 18, 18)
             };
-
-            var items = new (string key, string text, IconKind icon)[]
+            searchHost.Paint += (s, e) =>
             {
-                ("overview", "Overview", IconKind.Grid),
-                ("employee", "Employee", IconKind.Users),
-                ("tickets", "Tickets", IconKind.Bell),
-                ("leave", "Leave Requests", IconKind.Calendar),
-                ("payslips", "Payslips", IconKind.Card),
-                ("company", "Company", IconKind.Bank),
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var path = Gfx.Round(new RectangleF(0, 0, searchHost.Width - 1, searchHost.Height - 1), 22);
+                using var brush = new SolidBrush(Theme.SearchBg);
+                e.Graphics.FillPath(brush, path);
+                Icons.Draw(e.Graphics, IconKind.Search, new Rectangle(16, 14, 20, 20), Theme.TextDark, 1.8f);
             };
-
-            var nav = new FlowLayoutPanel
+            var search = new TextBox
             {
-                Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false, AutoScroll = true, BackColor = Color.White, Padding = new Padding(0, 15, 0, 0)
+                Location = new Point(44, 8), Width = searchHost.Width - 62, Height = 34,
+                BorderStyle = BorderStyle.None, BackColor = Theme.SearchBg, Font = WorkspaceBody,
+                PlaceholderText = "Search employees, departments..."
             };
-            navButtons = new TopNavigationButton[items.Length];
-            for (int i = 0; i < items.Length; i++)
-            {
-                var it = items[i];
-                int buttonWidth = TextRenderer.MeasureText(it.text, Theme.BodyBold).Width + 46;
-                var btn = new TopNavigationButton
-                {
-                    Text = it.text, Icon = it.icon, Tag = it.key,
-                    Font = Theme.BodyBold, Width = buttonWidth, Height = 44,
-                    Margin = new Padding(2, 0, 2, 0)
-                };
-                btn.Click += (s, e) => Navigate(it.key);
-                nav.Controls.Add(btn);
-                navButtons[i] = btn;
-                if (it.key == "leave") leaveNavigationButton = btn;
-            }
-            navButtons[0].Active = true;
+            searchHost.Controls.Add(search);
 
             var right = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right, AutoSize = true, WrapContents = false,
                 FlowDirection = FlowDirection.LeftToRight, BackColor = Color.White,
-                Padding = new Padding(0, 17, 18, 0)
+                Padding = new Padding(0, 15, 24, 0)
             };
-            bell = new NotificationBell { Icon = IconKind.Bell, Size = new Size(44, 44), Margin = new Padding(0, 0, 10, 0) };
+            bell = new NotificationBell { Icon = IconKind.Bell, Size = new Size(46, 46), Margin = new Padding(0, 0, 10, 0) };
             bell.Click += (s, e) => OpenNotifications();
             profileChip = new ProfileChip
             {
-                Size = new Size(150, 44), Margin = new Padding(0, 0, 0, 0),
+                Size = new Size(150, 46), Margin = new Padding(0, 0, 0, 0),
                 UserName = CurrentUser, BackColor = Color.White
             };
             var profileMenu = new ContextMenuStrip();
@@ -176,20 +268,11 @@ namespace PAYROLL
             profileMenu.Items.Add(logoutItem);
             profileChip.Click += (s, e) => profileMenu.Show(profileChip, new Point(0, profileChip.Height));
 
-            var logoutButton = new TopNavigationButton
-            {
-                Text = "Logout", Icon = IconKind.Logout, Font = Theme.BodyBold,
-                Width = TextRenderer.MeasureText("Logout", Theme.BodyBold).Width + 46,
-                Height = 44, Outlined = true, Margin = new Padding(12, 0, 0, 0)
-            };
-            logoutButton.Click += (s, e) => Logout();
-
             right.Controls.Add(bell);
             right.Controls.Add(profileChip);
-            right.Controls.Add(logoutButton);
-            topBar.Controls.Add(nav);
+            topBar.Controls.Add(searchHost);
             topBar.Controls.Add(right);
-            topBar.Controls.Add(brand);
+            Controls.Add(sidebar);
             Controls.Add(topBar);
         }
 
@@ -201,13 +284,39 @@ namespace PAYROLL
             var main = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(24, 14, 24, 16) };
 
             // ----- section title -----
-            var header = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Theme.Bg };
+            var header = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Theme.Bg };
+            var headerIcon = new Panel { Location = new Point(0, 12), Size = new Size(48, 48), BackColor = Theme.Bg };
+            headerIcon.Paint += (s, e) =>
+            {
+                using var brush = new SolidBrush(Theme.Accent);
+                e.Graphics.FillRectangle(brush, 2, 2, 20, 20);
+                e.Graphics.FillRectangle(brush, 26, 2, 20, 20);
+                e.Graphics.FillRectangle(brush, 2, 26, 20, 20);
+                e.Graphics.FillRectangle(brush, 26, 26, 20, 20);
+            };
             headerTitle = new Label
             {
-                Text = "Payroll Overview", Font = Theme.H1, ForeColor = Theme.TextDark,
-                AutoSize = true, Location = new Point(2, 14), BackColor = Theme.Bg
+                Text = "Payroll Dashboard", Font = new Font("Segoe UI Semibold", 24f), ForeColor = Theme.TextDark,
+                AutoSize = true, Location = new Point(64, 5), BackColor = Theme.Bg
             };
+            var headerSubtitle = new Label
+            {
+                Text = "Welcome back, " + CurrentUser + "! Here's what's happening today.",
+                Font = WorkspaceBody, ForeColor = Theme.AccentDark, AutoSize = true,
+                Location = new Point(65, 45), BackColor = Theme.Bg
+            };
+            var headerFilter = new ComboBox
+            {
+                Width = 150, Height = 34, DropDownStyle = ComboBoxStyle.DropDownList,
+                Font = WorkspaceBodyBold, BackColor = Color.White, Anchor = AnchorStyles.Top | AnchorStyles.Right
+            };
+            headerFilter.Items.AddRange(new object[] { "This Month", "This Year" });
+            headerFilter.SelectedIndex = 0;
+            header.Resize += (s, e) => headerFilter.Location = new Point(header.ClientSize.Width - headerFilter.Width, 19);
+            header.Controls.Add(headerIcon);
             header.Controls.Add(headerTitle);
+            header.Controls.Add(headerSubtitle);
+            header.Controls.Add(headerFilter);
 
             // ----- warning banner: only shows up if a DB query actually fails -----
             warningBanner = new Label
@@ -235,12 +344,20 @@ namespace PAYROLL
             var empTitle = new Label
             {
                 Text = "Employee List", Font = Theme.H2, ForeColor = Theme.TextDark,
-                AutoSize = true, BackColor = Color.White, Location = new Point(20, 18)
+                AutoSize = true, BackColor = Color.White, Location = new Point(58, 18)
             };
+            var empIcon = new Panel { Location = new Point(20, 20), Size = new Size(28, 28), BackColor = Color.White };
+            empIcon.Paint += (s, e) => Icons.Draw(e.Graphics, IconKind.Card,
+                new Rectangle(2, 2, 24, 24), Theme.AccentDark, 2f);
             employeeCountLabel = new Label { Font = Theme.Small, ForeColor = Theme.TextGray, AutoSize = true, BackColor = Color.White };
-            employeeSection.Resize += (s, e) =>
-                employeeCountLabel.Location = new Point(
-                    Math.Max(employeeSection.Padding.Left, employeeSection.ClientSize.Width - employeeSection.Padding.Right - employeeCountLabel.Width), 24);
+            employeeViewAllLink = new LinkLabel
+            {
+                Text = "View All  →", AutoSize = true, Font = WorkspaceBodyBold,
+                LinkColor = Theme.AccentDark, ActiveLinkColor = Theme.Accent,
+                BackColor = Color.White, Cursor = Cursors.Hand, Padding = Padding.Empty
+            };
+            employeeViewAllLink.Click += (s, e) => Navigate("employee");
+            employeeSection.Resize += (s, e) => LayoutEmployeeHeader();
 
             employeeGrid = new DataGridView { Dock = DockStyle.Fill };
             GridStyle.Apply(employeeGrid);
@@ -255,17 +372,19 @@ namespace PAYROLL
             };
 
             employeeSection.Controls.Add(employeeGrid);
+            employeeSection.Controls.Add(empIcon);
             employeeSection.Controls.Add(empTitle);
             employeeSection.Controls.Add(employeeCountLabel);
+            employeeSection.Controls.Add(employeeViewAllLink);
 
-            // --- analytics row: line chart (58%) + donut (42%) ---
+            // --- analytics row: line chart (65%) + donut (35%) ---
             var analytics = new TableLayoutPanel
             {
                 Dock = DockStyle.Top, Height = 252, ColumnCount = 2,
                 BackColor = Theme.Bg, Padding = Padding.Empty, Margin = new Padding(0, 0, 0, 14)
             };
-            analytics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 62f));
-            analytics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 38f));
+            analytics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 65f));
+            analytics.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35f));
 
             var trendPanel = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Margin = new Padding(0, 0, 10, 0) };
             var trendToolbar = new Panel { Dock = DockStyle.Top, Height = 36, BackColor = Theme.Bg };
@@ -281,10 +400,14 @@ namespace PAYROLL
             };
             payrollPeriodCombo.Items.AddRange(new object[] { "By cutoff", "By month", "By year" });
             payrollPeriodCombo.SelectedIndex = 1; // Monthly is the most useful company-wide default.
+            headerFilter.SelectedIndexChanged += (s, e) =>
+            {
+                payrollPeriodCombo.SelectedItem = headerFilter.SelectedIndex == 1 ? "By year" : "By month";
+            };
             trendToolbar.Controls.Add(trendLabel);
             trendToolbar.Controls.Add(payrollPeriodCombo);
 
-            payrollChart = new PaymentHistoryChart { Dock = DockStyle.Fill, Title = "Net Payroll by Month" };
+            payrollChart = new PaymentHistoryChart { Dock = DockStyle.Fill, Title = "Payroll Overview" };
             trendPanel.Controls.Add(payrollChart);
             trendPanel.Controls.Add(trendToolbar);
             payrollPeriodCombo.SelectedIndexChanged += (s, e) => UpdatePayrollTrend();
@@ -303,82 +426,135 @@ namespace PAYROLL
                 Dock = DockStyle.Top, Height = 150, ColumnCount = 3,
                 BackColor = Theme.Bg, Padding = Padding.Empty, Margin = new Padding(0, 0, 0, 14)
             };
-            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 40f));
-            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30f));
-            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 30f));
+            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.33f));
+            topRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33.34f));
 
             dateCard = new DashboardCard
             {
                 Dock = DockStyle.Fill, Icon = IconKind.Users,
-                Margin = new Padding(0, 0, 10, 0), ValueFont = Theme.ValueBig
+                Margin = new Padding(0, 0, 10, 0), ValueFont = Theme.ValueBig,
+                BackColor = Color.FromArgb(239, 246, 255),
+                BorderColor = Color.FromArgb(185, 211, 250),
+                GradientStart = Color.FromArgb(239, 246, 255),
+                GradientEnd = Color.FromArgb(219, 234, 254),
+                IconColor = Theme.AccentDark,
+                IconTileColor = Color.FromArgb(190, 218, 255),
+                WatermarkColor = Color.FromArgb(48, 37, 99, 235),
+                TrendText = "↑ 0%", TrendColor = Theme.GreenText
             };
-            dateCard.Title = "Employees";
+            dateCard.Title = "Total Employees";
             dateCard.Value = "0";
             dateCard.Sub = "Active employees";
 
             netPayCard = new DashboardCard
             {
                 Dock = DockStyle.Fill, Icon = IconKind.Card,
-                Margin = new Padding(0, 0, 10, 0), ValueFont = Theme.ValueBig
+                Margin = new Padding(0, 0, 10, 0), ValueFont = Theme.ValueBig,
+                BackColor = Color.FromArgb(236, 253, 245),
+                BorderColor = Color.FromArgb(183, 231, 218),
+                GradientStart = Color.FromArgb(236, 253, 245),
+                GradientEnd = Color.FromArgb(209, 250, 229),
+                IconColor = Color.FromArgb(5, 150, 105),
+                IconTileColor = Color.FromArgb(204, 244, 228),
+                WatermarkColor = Color.FromArgb(48, 5, 150, 105),
+                TrendText = "↑ 0%", TrendColor = Theme.GreenText
             };
-            netPayCard.Title = "Latest Net Pay";
+            netPayCard.Title = "Total Net Pay";
 
             grossPayCard = new DashboardCard
             {
-                Dock = DockStyle.Fill, Icon = IconKind.Bank, ValueFont = Theme.ValueBig
+                Dock = DockStyle.Fill, Icon = IconKind.Chart, ValueFont = Theme.ValueBig,
+                Margin = new Padding(0, 0, 10, 0), BackColor = Color.FromArgb(245, 243, 255),
+                BorderColor = Color.FromArgb(215, 197, 250),
+                GradientStart = Color.FromArgb(245, 243, 255),
+                GradientEnd = Color.FromArgb(237, 233, 254),
+                IconColor = Theme.Purple,
+                IconTileColor = Color.FromArgb(235, 225, 255),
+                WatermarkColor = Color.FromArgb(48, 124, 58, 237),
+                TrendText = "↑ 0%", TrendColor = Theme.Purple
             };
-            grossPayCard.Title = "Latest Gross Pay";
+            grossPayCard.Title = "Total Gross Pay";
+            dateCard.Trend = "↑ 0%";
+            netPayCard.Trend = "↑ 0%";
+            grossPayCard.Trend = "↑ 0%";
 
             topRow.Controls.Add(dateCard, 0, 0);
             topRow.Controls.Add(netPayCard, 1, 0);
             topRow.Controls.Add(grossPayCard, 2, 0);
 
-            var welcomeBanner = new RoundedPanel
-            {
-                Dock = DockStyle.Top, Height = 112, Padding = new Padding(22, 16, 22, 16),
-                Margin = new Padding(0, 0, 0, 14), BackColor = Color.White
-            };
-            var welcomeTitle = new Label
-            {
-                Text = "Welcome, " + CurrentUser, Font = Theme.H2, ForeColor = Theme.TextDark,
-                AutoEllipsis = true, BackColor = Color.White, Location = new Point(22, 20),
-                Height = 36, Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
-            };
-            var welcomeText = new Label
-            {
-                Text = "Here is your payroll overview for today.", Font = Theme.Body,
-                ForeColor = Theme.TextGray, AutoEllipsis = true, BackColor = Color.White,
-                Location = new Point(22, 60), Height = 26,
-                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right
-            };
-            var addStaff = new ModernButton
-            {
-                Text = "Add New Staff", ShowPlus = true, Size = new Size(164, 44),
-                SurroundColor = Color.White, Location = new Point(0, 32),
-                Anchor = AnchorStyles.Top | AnchorStyles.Right, Font = Theme.BodyBold
-            };
-            addStaff.Click += (s, e) => Navigate("employee");
-            welcomeBanner.Controls.Add(welcomeTitle);
-            welcomeBanner.Controls.Add(welcomeText);
-            welcomeBanner.Controls.Add(addStaff);
-            welcomeBanner.Resize += (s, e) =>
-            {
-                int textWidth = Math.Max(0, welcomeBanner.ClientSize.Width - addStaff.Width - 68);
-                welcomeTitle.Width = textWidth;
-                welcomeText.Width = textWidth;
-                addStaff.Location = new Point(welcomeBanner.ClientSize.Width - addStaff.Width - 20, 32);
-            };
-
-            // Reverse docking order: welcome banner and KPI cards precede the charts and table.
-            dashboardContent.Controls.Add(employeeSection);
+            // Reverse docking order: KPI cards, charts, then the employee/action row.
+            var bottomRow = BuildDashboardBottomRow(employeeSection);
+            dashboardContent.Controls.Add(bottomRow);
             dashboardContent.Controls.Add(analytics);
             dashboardContent.Controls.Add(topRow);
-            dashboardContent.Controls.Add(welcomeBanner);
 
             main.Controls.Add(contentHost);   // fill first...
             main.Controls.Add(warningBanner); // ...then this strip sits just below the header...
             main.Controls.Add(header);        // ...then top → header sits above everything
             Controls.Add(main);             // the top navigation is added afterwards and owns the top edge
+        }
+
+        private TableLayoutPanel BuildDashboardBottomRow(RoundedPanel employeePanel)
+        {
+            employeePanel.Dock = DockStyle.Fill;
+            employeePanel.Margin = new Padding(0, 0, 12, 0);
+
+            var row = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top, Height = 250, ColumnCount = 2, RowCount = 1,
+                BackColor = Theme.Bg, Padding = Padding.Empty, Margin = new Padding(0, 0, 0, 14)
+            };
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 68f));
+            row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32f));
+
+            var quickActions = new RoundedPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.White, SurroundColor = Theme.Bg,
+                BorderColor = Theme.CardBorder, CornerRadius = 14, Shadow = false,
+                Padding = new Padding(14)
+            };
+            var quickTitle = new Label
+            {
+                Text = "Quick Actions", Font = Theme.H2, ForeColor = Theme.TextDark,
+                Dock = DockStyle.Top, Height = 38, BackColor = Color.White
+            };
+            var actions = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2,
+                BackColor = Color.White, Padding = new Padding(0, 4, 0, 0)
+            };
+            actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50f));
+            actions.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+            actions.RowStyles.Add(new RowStyle(SizeType.Percent, 50f));
+
+            ModernButton MakeActionButton(string text, Color fill, Color fore, IconKind icon, Action click)
+            {
+                var button = new ModernButton
+                {
+                    Text = text, Dock = DockStyle.Fill, Margin = new Padding(4),
+                    FillColor = fill, ForeColor = fore, SurroundColor = Color.White,
+                    Font = WorkspaceSmallBold, ActionIcon = icon, IconAboveText = true
+                };
+                button.Click += (s, e) => click();
+                return button;
+            }
+
+            actions.Controls.Add(MakeActionButton("Add Employee", Theme.AccentSoft, Theme.AccentDark,
+                IconKind.Users, () => Navigate("employee")), 0, 0);
+            actions.Controls.Add(MakeActionButton("Process Payroll", Theme.GreenBg, Theme.GreenText,
+                IconKind.Card, () => Navigate("payroll")), 1, 0);
+            actions.Controls.Add(MakeActionButton("View Reports", Theme.PurpleSoft,
+                Theme.Purple, IconKind.Chart, () => Navigate("reports")), 0, 1);
+            actions.Controls.Add(MakeActionButton("Settings", Color.FromArgb(255, 237, 213),
+                Theme.AmberText, IconKind.Sliders, () => Navigate("company")), 1, 1);
+
+            quickActions.Controls.Add(actions);
+            quickActions.Controls.Add(quickTitle);
+            row.Controls.Add(employeePanel, 0, 0);
+            row.Controls.Add(quickActions, 1, 0);
+            return row;
         }
 
         // ------------------------------------------------------------------
@@ -394,8 +570,11 @@ namespace PAYROLL
             if (key == "overview") ShowOverview();
             else if (key == "employee") ShowEmployee();
             else if (key == "tickets") ShowTickets();
+            else if (key == "payroll") { ShowPayslips(); headerTitle.Text = "Payroll Management"; }
             else if (key == "payslips") ShowPayslips();
+            else if (key == "attendance") { ShowCompany(); headerTitle.Text = "Attendance"; }
             else if (key == "leave") ShowLeaveRequests();
+            else if (key == "reports") { ShowOverview(); headerTitle.Text = "Reports & Analytics"; }
             else if (key == "company") ShowCompany();
         }
 
@@ -413,7 +592,7 @@ namespace PAYROLL
             if (companyContent != null) companyContent.Visible = false;
             if (leaveRequestsContent != null) leaveRequestsContent.Visible = false;
             dashboardContent.Visible = true;
-            headerTitle.Text = "Payroll Overview";
+            headerTitle.Text = "Payroll Dashboard";
             RefreshData();
         }
 
@@ -1049,7 +1228,7 @@ namespace PAYROLL
             summaryChart.SetData(d.PayByDepartment);
 
             employeeCountLabel.Text = d.TotalEmployees.ToString("N0") + " employees";
-            employeeCountLabel.Location = new Point(employeeSection.Width - employeeCountLabel.Width - 26, 24);
+            LayoutEmployeeHeader();
 
             employeeGrid.DataSource = d.Employees;
             FormatGridColumns();
@@ -1075,17 +1254,17 @@ namespace PAYROLL
             if (view == "By cutoff")
             {
                 points = loadedDashboardData.PayrollByCutoff;
-                payrollChart.Title = "Net Payroll by Cutoff";
+                payrollChart.Title = "Payroll Overview";
             }
             else if (view == "By year")
             {
                 points = loadedDashboardData.PayrollByYear;
-                payrollChart.Title = "Net Payroll by Year";
+                payrollChart.Title = "Payroll Overview";
             }
             else
             {
                 points = loadedDashboardData.PayrollByMonth;
-                payrollChart.Title = "Net Payroll by Month";
+                payrollChart.Title = "Payroll Overview";
             }
 
             var chartRows = points.Select(point => (point.Label, point.Total)).ToList();
@@ -1095,9 +1274,26 @@ namespace PAYROLL
         private void FormatGridColumns()
         {
             employeeGrid.ReadOnly = true; // editing stays inside EmployeeManagementForm
+            if (!employeeGrid.Columns.Contains("Actions"))
+            {
+                var actions = new DataGridViewTextBoxColumn
+                {
+                    Name = "Actions", HeaderText = "", ReadOnly = true,
+                    SortMode = DataGridViewColumnSortMode.NotSortable,
+                    FillWeight = 34, MinimumWidth = 42
+                };
+                employeeGrid.Columns.Add(actions);
+            }
             foreach (DataGridViewColumn col in employeeGrid.Columns)
             {
                 string n = col.Name.ToLowerInvariant();
+                if (n.Contains("department"))
+                {
+                    // The dashboard keeps the department value in the data table,
+                    // but the compact reference layout leaves it out of this preview.
+                    col.Visible = false;
+                    continue;
+                }
                 col.AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
                 col.MinimumWidth = 72;
                 col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;
@@ -1116,8 +1312,26 @@ namespace PAYROLL
                 else if (n.Contains("employeeid") || n == "id") col.FillWeight = 75;
                 else if (n.Contains("name")) col.FillWeight = 150;
                 else if (n.Contains("position")) col.FillWeight = 125;
+                else if (n.Contains("department")) col.FillWeight = 115;
+                else if (n.Contains("status")) col.FillWeight = 88;
+                else if (n == "actions")
+                {
+                    col.FillWeight = 34;
+                    col.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    col.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                }
             }
 
+        }
+
+        private void LayoutEmployeeHeader()
+        {
+            if (employeeSection == null || employeeCountLabel == null || employeeViewAllLink == null) return;
+            employeeViewAllLink.Location = new Point(
+                Math.Max(employeeSection.Padding.Left, employeeSection.ClientSize.Width - employeeSection.Padding.Right - employeeViewAllLink.Width), 18);
+            employeeCountLabel.Location = new Point(
+                Math.Max(employeeSection.Padding.Left,
+                    employeeViewAllLink.Left - employeeCountLabel.Width - 16), 24);
         }
 
         private void EmployeeGrid_CellFormatting(object? sender, DataGridViewCellFormattingEventArgs e)
@@ -1127,6 +1341,15 @@ namespace PAYROLL
 
             DataGridViewColumn column = employeeGrid.Columns[e.ColumnIndex];
             string name = (column.DataPropertyName + " " + column.Name).ToLowerInvariant();
+            if (name.Contains("actions"))
+            {
+                e.Value = "...";
+                e.FormattingApplied = true;
+                e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                e.CellStyle.Font = WorkspaceBodyBold;
+                e.CellStyle.ForeColor = Theme.AccentDark;
+                return;
+            }
             if (name.Contains("salary") || name.Contains("grosspay") || name.Contains("netpay"))
             {
                 e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleLeft;

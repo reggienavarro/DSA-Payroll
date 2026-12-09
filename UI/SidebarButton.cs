@@ -21,7 +21,7 @@ namespace PAYROLL.UI
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
             Height = 46;
             Cursor = Cursors.Hand;
-            Font = Theme.Body;
+            Font = Theme.BodyBold;
         }
 
         protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); }
@@ -37,7 +37,7 @@ namespace PAYROLL.UI
                 ? new RectangleF(2, 5, Width - 4, Height - 10)
                 : new RectangleF(10, 5, Width - 20, Height - 10);
             if (Active)
-                using (var b = new SolidBrush(TopNavigation ? Theme.AccentSoft : Theme.Accent))
+                using (var b = new SolidBrush(TopNavigation ? Theme.AccentSoft : Theme.AccentDark))
                 using (var p = Gfx.Round(highlight, 9)) g.FillPath(b, p);
             else if (hover)
                 using (var b = new SolidBrush(TopNavigation ? Theme.AccentSoft : Theme.NavyHover))

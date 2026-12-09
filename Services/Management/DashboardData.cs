@@ -121,8 +121,12 @@ namespace PAYROLL
             try
             {
                 d.Employees = d.Query(@"
-                    SELECT EmployeeID, EmployeeName, Position, BasicSalary, GrossPay, NetPay
-                    FROM Employees
+                    SELECT e.EmployeeID, e.EmployeeName, e.Position,
+                           COALESCE(d.DepartmentName, 'Unassigned') AS Department,
+                           e.BasicSalary, e.GrossPay, e.NetPay,
+                           CASE WHEN e.IsActive=1 THEN 'Active' ELSE 'Inactive' END AS Status
+                    FROM Employees e
+                    LEFT JOIN Departments d ON d.DepartmentID=e.DepartmentID
                     ORDER BY IsActive DESC, EmployeeName");
             }
             catch { d.Unavailable.Add("employee list (table: Employees)"); }

@@ -10,6 +10,7 @@ namespace PAYROLL.UI
         // and a single blue reserved for actions and active states.
         public static readonly Color Navy        = Color.FromArgb(15, 23, 42);
         public static readonly Color NavyHover   = Color.FromArgb(30, 41, 59);
+        public static readonly Color SidebarProfile = Color.FromArgb(30, 41, 59);
         public static readonly Color SidebarText = Color.FromArgb(203, 213, 225);
         public static readonly Color Accent      = Color.FromArgb(37, 99, 235);
         public static readonly Color AccentDark  = Color.FromArgb(29, 78, 216);
@@ -28,6 +29,9 @@ namespace PAYROLL.UI
         public static readonly Color RedBg       = Color.FromArgb(254, 226, 226);
         public static readonly Color RedText     = Color.FromArgb(220, 38, 38);
         public static readonly Color GridLine    = Color.FromArgb(236, 240, 243);
+        public static readonly Color SearchBg    = Color.FromArgb(241, 245, 249);
+        public static readonly Color Purple      = Color.FromArgb(124, 58, 237);
+        public static readonly Color PurpleSoft  = Color.FromArgb(237, 233, 254);
 
         // ₱ = Philippine Peso (your existing code uses ₱).
         public static string Currency = "\u20B1";

@@ -64,18 +64,25 @@ namespace PAYROLL.UI
                 using (var p = new Pen(Theme.CardBorder)) g.DrawPath(p, card);
             }
 
-            TextRenderer.DrawText(g, Title, Theme.H2, new Point(20, 16), Theme.TextDark);
+            using (var badge = Gfx.Round(new RectangleF(18, 15, 28, 28), 8))
+            using (var b = new SolidBrush(Theme.AccentDark)) g.FillPath(b, badge);
+            Icons.Draw(g, IconKind.Line, new Rectangle(23, 20, 18, 18), Color.White, 1.6f);
+            TextRenderer.DrawText(g, Title, Theme.H2, new Point(58, 16), Theme.TextDark);
             var totalSz = TextRenderer.MeasureText(TotalText, Theme.BodyBold);
             TextRenderer.DrawText(g, TotalText, Theme.BodyBold,
                 new Rectangle(Width - 20 - totalSz.Width, 18, totalSz.Width, totalSz.Height), Theme.TextDark);
 
-            var plot = new RectangleF(26, 58, Width - 52, Height - 98);
+            var plot = new RectangleF(58, 58, Width - 84, Height - 98);
             if (plot.Height < 10) return;
 
-            for (int i = 0; i <= 4; i++)
+            for (int i = 0; i <= 3; i++)
             {
-                float y = plot.Top + plot.Height * i / 4f;
+                float y = plot.Top + plot.Height * i / 3f;
                 using (var p = new Pen(Theme.GridLine)) g.DrawLine(p, plot.Left, y, plot.Right, y);
+                string axis = ((3 - i) * (maxValue / 3m)).ToString("0.#");
+                if (maxValue >= 1000m) axis = ((3 - i) * (maxValue / 3m) / 1000m).ToString("0.#") + "k";
+                TextRenderer.DrawText(g, axis, Theme.Small, new Rectangle(8, (int)y - 9, 44, 20), Theme.TextGray,
+                    TextFormatFlags.Right | TextFormatFlags.VerticalCenter);
             }
 
             pointPos.Clear();
@@ -98,19 +105,20 @@ namespace PAYROLL.UI
             if (pointPos.Count > 1)
             {
                 var pts = pointPos.ToArray();
-                var areaPts = new List<PointF>(pts)
+                using (var area = new GraphicsPath())
                 {
-                    new PointF(pts[pts.Length - 1].X, plot.Bottom),
-                    new PointF(pts[0].X, plot.Bottom)
-                };
-                using (var area = new GraphicsPath()) 
-                {
-                    area.AddPolygon(areaPts.ToArray());
-                    using (var b = new SolidBrush(Color.FromArgb(48, Theme.GreenLight))) g.FillPath(b, area);
+                    area.AddCurve(pts);
+                    area.AddLine(pts[pts.Length - 1].X, pts[pts.Length - 1].Y, pts[pts.Length - 1].X, plot.Bottom);
+                    area.AddLine(pts[pts.Length - 1].X, plot.Bottom, pts[0].X, plot.Bottom);
+                    area.CloseFigure();
+                    using (var b = new LinearGradientBrush(
+                        new RectangleF(0, plot.Top, 1, plot.Height),
+                        Color.FromArgb(60, Theme.AccentDark), Color.FromArgb(0, Theme.AccentDark),
+                        LinearGradientMode.Vertical)) g.FillPath(b, area);
                 }
                 using (var line = new GraphicsPath())
                 {
-                    line.AddLines(pts);
+                    line.AddCurve(pts);
                     using (var pen = new Pen(Theme.Accent, 2.2f)
                              { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
                         g.DrawPath(pen, line);

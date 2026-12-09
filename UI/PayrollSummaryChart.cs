@@ -61,11 +61,14 @@ namespace PAYROLL.UI
                 using (var b = new SolidBrush(Color.White)) g.FillPath(b, card);
                 using (var p = new Pen(Theme.CardBorder)) g.DrawPath(p, card);
             }
-            TextRenderer.DrawText(g, Title, Theme.H2, new Point(20, 16), Theme.TextDark);
+            using (var badge = Gfx.Round(new RectangleF(18, 15, 28, 28), 8))
+            using (var b = new SolidBrush(Theme.AccentDark)) g.FillPath(b, badge);
+            Icons.Draw(g, IconKind.Chart, new Rectangle(23, 20, 18, 18), Color.White, 1.6f);
+            TextRenderer.DrawText(g, Title, Theme.H2, new Point(58, 16), Theme.TextDark);
 
             decimal total = slices.Sum(s => s.Value);
-            int dia = Math.Max(90, Math.Min(Height - 110, Width / 2 - 100));
-            var donut = new Rectangle(28, (Height - dia) / 2 + 6, dia, dia);
+            int dia = Math.Max(110, Math.Min(170, Math.Min(Height - 100, Width / 2 - 56)));
+            var donut = new Rectangle(28, Math.Max(58, (Height - dia) / 2 + 8), dia, dia);
 
             if (total > 0)
             {
@@ -74,36 +77,36 @@ namespace PAYROLL.UI
                 {
                     float sweep = (float)(360m * s.Value / total);
                     if (sweep <= 0) continue;
-                    using (var b = new SolidBrush(s.Color)) g.FillPie(b, donut, start, sweep);
+                    using (var p = new Pen(s.Color, 26f) { StartCap = LineCap.Flat, EndCap = LineCap.Flat })
+                        g.DrawArc(p, donut, start, sweep);
                     start += sweep;
                 }
             }
             else
             {
-                using (var b = new SolidBrush(Color.FromArgb(233, 236, 242))) g.FillEllipse(b, donut);
+                using (var p = new Pen(Theme.AccentDark, 26f)) g.DrawArc(p, donut, -90, 359.8f);
             }
 
-            using (var b = new SolidBrush(Color.White))
-                g.FillEllipse(b, donut.X + 28, donut.Y + 28, dia - 56, dia - 56);
-
+            string centerPercent = "100%";
+            string centerLabel = "Total";
             if (total > 0 && slices.Count > 0)
             {
                 var top = slices.OrderByDescending(s => s.Value).First();
-                int pct = (int)Math.Round(100 * (double)(top.Value / total));
-                var font = new Font("Segoe UI Semibold", 13f);
-                var psz = TextRenderer.MeasureText(pct + "%", font);
-                var lsz = TextRenderer.MeasureText(top.Label, Theme.Small);
-                int cx = donut.X + dia / 2, cy = donut.Y + dia / 2;
-                TextRenderer.DrawText(g, pct + "%", font,
-                    new Rectangle(cx - psz.Width / 2, cy - psz.Height - 2, psz.Width, psz.Height),
-                    Theme.TextDark, TextFormatFlags.HorizontalCenter);
-                TextRenderer.DrawText(g, top.Label, Theme.Small,
-                    new Rectangle(cx - lsz.Width / 2 - 20, cy + 2, lsz.Width + 40, lsz.Height),
-                    Theme.TextGray, TextFormatFlags.HorizontalCenter);
+                centerPercent = (int)Math.Round(100 * (double)(top.Value / total)) + "%";
+                centerLabel = top.Label;
             }
+            var centerFont = new Font("Segoe UI Semibold", 17f);
+            int centerX = donut.X + dia / 2, centerY = donut.Y + dia / 2;
+            var centerPercentSize = TextRenderer.MeasureText(centerPercent, centerFont);
+            TextRenderer.DrawText(g, centerPercent, centerFont,
+                new Rectangle(centerX - centerPercentSize.Width / 2, centerY - 22, centerPercentSize.Width + 2, 24),
+                Theme.TextDark, TextFormatFlags.HorizontalCenter);
+            TextRenderer.DrawText(g, centerLabel, Theme.Small,
+                new Rectangle(centerX - 70, centerY + 2, 140, 20), Theme.TextGray,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
 
             int lx = donut.Right + 24;
-            int ly = Math.Max(58, (Height - slices.Count * 46) / 2);
+            int ly = Math.Max(62, (Height - Math.Max(1, slices.Count) * 46) / 2);
             foreach (var s in slices)
             {
                 using (var b = new SolidBrush(s.Color)) g.FillEllipse(b, lx, ly + 5, 10, 10);
@@ -117,7 +120,12 @@ namespace PAYROLL.UI
                 ly += 46;
             }
             if (slices.Count == 0)
-                TextRenderer.DrawText(g, "No payroll summary data", Theme.Small, new Point(lx, Height / 2), Theme.TextGray);
+            {
+                using (var b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, lx, Height / 2 - 5, 10, 10);
+                TextRenderer.DrawText(g, "No payroll summary data", Theme.Body,
+                    new Rectangle(lx + 20, Height / 2 - 14, Math.Max(80, Width - lx - 28), 28), Theme.TextDark,
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            }
         }
     }
 }

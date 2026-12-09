@@ -13,10 +13,11 @@ namespace PAYROLL
     // its content area, the same way EmployeeManagementForm gets embedded for "Employee."
     public class CompanyPanel : Panel
     {
-        private static readonly Font CompanyBody = new Font("Segoe UI", 10f);
-        private static readonly Font CompanyBodyBold = new Font("Segoe UI Semibold", 10f);
-        private static readonly Font CompanySmall = new Font("Segoe UI", 9.5f);
-        private static readonly Font CompanySmallBold = new Font("Segoe UI Semibold", 9.5f);
+        private static readonly Font CompanyBody = new Font("Segoe UI", 12.5f);
+        private static readonly Font CompanyBodyBold = new Font("Segoe UI Semibold", 12.5f);
+        private static readonly Font CompanySmall = new Font("Segoe UI", 11f);
+        private static readonly Font CompanySmallBold = new Font("Segoe UI Semibold", 11f);
+        private static readonly Font CompanyHeader = new Font("Segoe UI Semibold", 13.5f);
 
         private TextBox hourlyRateBox = null!, benefitNameBox = null!, benefitAmountBox = null!;
         private ComboBox benefitSourceCombo = null!;
@@ -789,8 +790,8 @@ namespace PAYROLL
             // Keep the employee/team table on the left where it can use the
             // wider working area. The calendar remains visible in the upper
             // right, matching the HR dashboard's information hierarchy.
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 72));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 28));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 64));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36));
             layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
@@ -813,7 +814,7 @@ namespace PAYROLL
             };
             calendarMonth = new MonthCalendar
             {
-                Dock = DockStyle.Top,
+                Dock = DockStyle.Fill,
                 MaxSelectionCount = 1,
                 CalendarDimensions = new Size(1, 1),
                 FirstDayOfWeek = Day.Sunday,
@@ -821,9 +822,26 @@ namespace PAYROLL
                 ForeColor = Theme.TextDark,
                 TitleBackColor = Theme.Accent,
                 TitleForeColor = Color.White,
-                TrailingForeColor = Theme.TextGray
+                TrailingForeColor = Theme.TextGray,
+                Font = new Font("Segoe UI", 12f),
+                Margin = Padding.Empty
             };
             calendarMonth.DateChanged += (s, e) => LoadCalendar();
+
+            var calendarCard = new RoundedPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.White, SurroundColor = Theme.Bg,
+                BorderColor = Theme.CardBorder, CornerRadius = 12, Shadow = false,
+                Padding = new Padding(14)
+            };
+            var calendarCardTitle = new Label
+            {
+                Text = "My Calendar", Dock = DockStyle.Top, Height = 34,
+                Font = CompanyBodyBold, ForeColor = Theme.TextDark,
+                BackColor = Color.White, TextAlign = ContentAlignment.MiddleLeft
+            };
+            calendarCard.Controls.Add(calendarMonth);
+            calendarCard.Controls.Add(calendarCardTitle);
 
             var calendarColumn = new TableLayoutPanel
             {
@@ -831,9 +849,8 @@ namespace PAYROLL
                 BackColor = Theme.Bg, Margin = Padding.Empty, Padding = Padding.Empty
             };
             calendarColumn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            calendarColumn.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            calendarMonth.Dock = DockStyle.Top;
-            calendarColumn.Controls.Add(calendarMonth, 0, 0);
+            calendarColumn.RowStyles.Add(new RowStyle(SizeType.Absolute, 300));
+            calendarColumn.Controls.Add(calendarCard, 0, 0);
             if (!attendanceOnly)
             {
                 calendarColumn.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -843,7 +860,9 @@ namespace PAYROLL
             calendarEventsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
             GridStyle.Apply(calendarEventsGrid);
             calendarEventsGrid.DefaultCellStyle.Font = CompanyBody;
-            calendarEventsGrid.ColumnHeadersDefaultCellStyle.Font = CompanyBodyBold;
+            calendarEventsGrid.ColumnHeadersDefaultCellStyle.Font = CompanyHeader;
+            calendarEventsGrid.ColumnHeadersHeight = 54;
+            calendarEventsGrid.RowTemplate.Height = 52;
             calendarEventsGrid.CellClick += (s, e) =>
             {
                 if (e.RowIndex < 0 || e.ColumnIndex < 0 || calendarEventsGrid.Columns[e.ColumnIndex].Name != "Undertime") return;
@@ -941,7 +960,14 @@ namespace PAYROLL
             details.Controls.Add(departmentHeading, 0, 1);
             details.Controls.Add(calendarDepartmentCards, 0, 2);
             details.Controls.Add(attendanceToolbar, 0, 3);
-            details.Controls.Add(calendarEventsGrid, 0, 4);
+            var eventsCard = new RoundedPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.White, SurroundColor = Theme.Bg,
+                BorderColor = Theme.CardBorder, CornerRadius = 12, Shadow = false,
+                Padding = new Padding(2)
+            };
+            eventsCard.Controls.Add(calendarEventsGrid);
+            details.Controls.Add(eventsCard, 0, 4);
 
             layout.Controls.Add(title, 0, 0);
             layout.Controls.Add(calendarDateLabel, 1, 0);
@@ -954,15 +980,12 @@ namespace PAYROLL
 
         private Panel BuildMyAttendancePanel()
         {
-            var panel = new Panel
+            var panel = new RoundedPanel
             {
                 Dock = DockStyle.Fill, BackColor = Color.White,
+                SurroundColor = Theme.Bg, BorderColor = Theme.CardBorder,
+                CornerRadius = 12, Shadow = false,
                 Padding = new Padding(16), Margin = new Padding(0, 8, 0, 0)
-            };
-            panel.Paint += (s, e) =>
-            {
-                using var border = new Pen(Theme.CardBorder);
-                e.Graphics.DrawRectangle(border, 0, 0, panel.Width - 1, panel.Height - 1);
             };
             var heading = new Label
             {
@@ -975,9 +998,11 @@ namespace PAYROLL
                 Location = new Point(16, 43), Size = new Size(420, 20),
                 Font = CompanySmallBold, ForeColor = Theme.AccentDark, BackColor = Color.White
             };
-            var recordCard = new Panel
+            var recordCard = new RoundedPanel
             {
                 Location = new Point(16, 70), Size = new Size(440, 68), BackColor = Theme.AccentSoft,
+                SurroundColor = Color.White, BorderColor = Theme.AccentSoft,
+                CornerRadius = 10, Shadow = false,
                 Anchor = AnchorStyles.Top | AnchorStyles.Left
             };
             myAttendanceStatusLabel = new Label
@@ -1223,7 +1248,8 @@ namespace PAYROLL
                         Size = new Size(205, 76), Margin = new Padding(4),
                         BackColor = selected ? Color.FromArgb(239, 246, 255) : Color.White,
                         BorderColor = selected ? Theme.Accent : Theme.CardBorder,
-                        CornerRadius = 8, Shadow = false, SurroundColor = Color.White,
+                        SurroundColor = Color.White,
+                        CornerRadius = 10, Shadow = false,
                         Cursor = Cursors.Hand, Tag = departmentId
                     };
                     var name = new Label
