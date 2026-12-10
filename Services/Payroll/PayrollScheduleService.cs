@@ -112,7 +112,9 @@ namespace PAYROLL
             CompanyService.EnsurePayslipSchema();
             CompanyService.EnsureBenefitsSchema();
             List<PayrollEmployee> employees = LoadActiveEmployees();
-            List<CompanyBenefit> benefits = CompanyService.ListBenefits();
+            var benefits = new List<CompanyBenefit>();
+            foreach (var benefit in CompanyService.ListBenefits())
+                if (benefit.IsActive) benefits.Add(benefit);
             PayslipFormatConfig format = CompanyService.GetPayslipFormat();
 
             foreach (var period in periods)

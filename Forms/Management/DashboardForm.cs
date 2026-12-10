@@ -48,6 +48,7 @@ namespace PAYROLL
         private Panel? ticketsContent;                         // built lazily on first visit
         private Panel? payslipsContent;                        // built lazily on first visit
         private CompanyPanel? companyContent;                  // built lazily on first visit
+        private CompanyPanel? attendanceContent;              // built lazily on first Attendance visit
         private LeaveRequestsPanel? leaveRequestsContent;
         private TextBox ticketSearchBox = null!;
         private ComboBox ticketDepartmentFilter = null!;
@@ -135,11 +136,10 @@ namespace PAYROLL
                 ("overview", "Dashboard", IconKind.Grid),
                 ("employee", "Employees", IconKind.Users),
                 ("payroll", "Payroll", IconKind.Card),
-                ("reports", "Reports", IconKind.Chart),
-                ("company", "Settings", IconKind.Sliders),
-                ("tickets", "Tickets", IconKind.Bell),
                 ("attendance", "Attendance", IconKind.Calendar),
+                ("tickets", "Tickets", IconKind.Bell),
                 ("leave", "Leave Requests", IconKind.Calendar),
+                ("company", "Company Settings", IconKind.Sliders),
             };
 
             var nav = new FlowLayoutPanel
@@ -158,7 +158,7 @@ namespace PAYROLL
             for (int i = 0; i < items.Length; i++)
             {
                 var it = items[i];
-                if (i == 5)
+                if (i == 4)
                 {
                     nav.Controls.Add(new Label
                     {
@@ -535,8 +535,8 @@ namespace PAYROLL
                 IconKind.Users, () => Navigate("employee")), 0, 0);
             actions.Controls.Add(MakeActionButton("Process Payroll", Theme.GreenBg, Theme.GreenText,
                 IconKind.Card, () => Navigate("payroll")), 1, 0);
-            actions.Controls.Add(MakeActionButton("View Reports", Theme.PurpleSoft,
-                Theme.Purple, IconKind.Chart, () => Navigate("reports")), 0, 1);
+            actions.Controls.Add(MakeActionButton("Attendance", Theme.PurpleSoft,
+                Theme.Purple, IconKind.Calendar, () => Navigate("attendance")), 0, 1);
             actions.Controls.Add(MakeActionButton("Settings", Color.FromArgb(255, 237, 213),
                 Theme.AmberText, IconKind.Sliders, () => Navigate("company")), 1, 1);
 
@@ -648,9 +648,8 @@ namespace PAYROLL
             else if (key == "tickets") ShowTickets();
             else if (key == "payroll") { ShowPayslips(); headerTitle.Text = "Payroll Management"; }
             else if (key == "payslips") ShowPayslips();
-            else if (key == "attendance") { ShowCompany(); headerTitle.Text = "Attendance"; }
+            else if (key == "attendance") ShowAttendance();
             else if (key == "leave") ShowLeaveRequests();
-            else if (key == "reports") { ShowOverview(); headerTitle.Text = "Reports & Analytics"; }
             else if (key == "company") ShowCompany();
         }
 
@@ -666,6 +665,7 @@ namespace PAYROLL
             if (ticketsContent != null) ticketsContent.Visible = false;
             if (payslipsContent != null) payslipsContent.Visible = false;
             if (companyContent != null) companyContent.Visible = false;
+            if (attendanceContent != null) attendanceContent.Visible = false;
             if (leaveRequestsContent != null) leaveRequestsContent.Visible = false;
             dashboardContent.Visible = true;
             headerTitle.Text = "Payroll Dashboard";
@@ -689,6 +689,7 @@ namespace PAYROLL
             if (ticketsContent != null) ticketsContent.Visible = false;
             if (payslipsContent != null) payslipsContent.Visible = false;
             if (companyContent != null) companyContent.Visible = false;
+            if (attendanceContent != null) attendanceContent.Visible = false;
             if (leaveRequestsContent != null) leaveRequestsContent.Visible = false;
             dashboardContent.Visible = false;
             headerTitle.Text = "Employee Management";
@@ -729,6 +730,7 @@ namespace PAYROLL
             headerTitle.Text = "Salary Dispute Tickets";
             if (payslipsContent != null) payslipsContent.Visible = false;
             if (companyContent != null) companyContent.Visible = false;
+            if (attendanceContent != null) attendanceContent.Visible = false;
             if (leaveRequestsContent != null) leaveRequestsContent.Visible = false;
 
             if (ticketsContent == null)
@@ -994,6 +996,7 @@ namespace PAYROLL
             }
             dashboardContent.Visible = false;
             if (ticketsContent != null) ticketsContent.Visible = false;
+            if (attendanceContent != null) attendanceContent.Visible = false;
             if (companyContent != null) companyContent.Visible = false;
             if (leaveRequestsContent != null) leaveRequestsContent.Visible = false;
             headerTitle.Text = "Payslips";
@@ -1141,6 +1144,7 @@ namespace PAYROLL
             dashboardContent.Visible = false;
             if (ticketsContent != null) ticketsContent.Visible = false;
             if (payslipsContent != null) payslipsContent.Visible = false;
+            if (attendanceContent != null) attendanceContent.Visible = false;
             if (leaveRequestsContent != null) leaveRequestsContent.Visible = false;
             headerTitle.Text = "Company Settings";
 
@@ -1152,6 +1156,34 @@ namespace PAYROLL
             companyContent.Visible = true;
             companyContent.BringToFront();
             companyContent.RefreshAll();
+        }
+
+        private void ShowAttendance()
+        {
+            if (hostedEmployeeForm != null)
+            {
+                contentHost.Controls.Remove(hostedEmployeeForm);
+                hostedEmployeeForm.Dispose();
+                hostedEmployeeForm = null;
+            }
+            dashboardContent.Visible = false;
+            if (ticketsContent != null) ticketsContent.Visible = false;
+            if (payslipsContent != null) payslipsContent.Visible = false;
+            if (companyContent != null) companyContent.Visible = false;
+            if (leaveRequestsContent != null) leaveRequestsContent.Visible = false;
+            headerTitle.Text = "Attendance DTR";
+
+            if (attendanceContent == null)
+            {
+                attendanceContent = new CompanyPanel(null, attendanceOnly: true)
+                {
+                    Dock = DockStyle.Fill
+                };
+                contentHost.Controls.Add(attendanceContent);
+            }
+            attendanceContent.Visible = true;
+            attendanceContent.BringToFront();
+            attendanceContent.RefreshAll();
         }
 
         private void ShowLeaveRequests()
@@ -1166,6 +1198,7 @@ namespace PAYROLL
             if (ticketsContent != null) ticketsContent.Visible = false;
             if (payslipsContent != null) payslipsContent.Visible = false;
             if (companyContent != null) companyContent.Visible = false;
+            if (attendanceContent != null) attendanceContent.Visible = false;
             headerTitle.Text = "Leave Requests";
             if (leaveRequestsContent == null)
             {

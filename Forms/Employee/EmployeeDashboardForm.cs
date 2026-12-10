@@ -21,15 +21,16 @@ namespace PAYROLL
 
         private Label headerTitle = null!;
         private Panel contentHost = null!;
+        private Panel workspaceMain = null!;
         private Label warningBanner = null!;
-        private SidebarButton navPayroll = null!, navCalendar = null!, navTickets = null!, navPayslips = null!, navLeave = null!;
+        private SidebarButton navPayroll = null!, navAttendance = null!, navCalendar = null!, navTickets = null!, navPayslips = null!, navLeave = null!;
         private SidebarButton? navTeamAttendance;
         private CompanyPanel? teamAttendancePanel;
         private DataGridView myPayslipsGrid = null!;
         private List<Payslip> visiblePayslips = new();
         private Button openPayslipButton = null!;
         private readonly System.Windows.Forms.Timer notificationTimer;
-        private Button notificationButton = null!;
+        private NotificationBell notificationButton = null!;
 
         public EmployeeDashboardForm(string username, int employeeId, bool canManageAttendance = false,
             int? attendanceDepartmentScopeId = null)
@@ -48,8 +49,7 @@ namespace PAYROLL
 
             var main = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
             BuildMain(main);
-            Controls.Add(main);                 // fill first...
-            Controls.Add(BuildTopNavigation()); // ...then the HR-style top navigation
+            Controls.Add(BuildTopNavigation()); // shared workspace shell with role-specific navigation
 
             Navigate("payroll");
             notificationTimer = new System.Windows.Forms.Timer { Interval = 30000 };
@@ -59,83 +59,129 @@ namespace PAYROLL
         }
 
         // ------------------------------------------------------------------
-        // TOP NAVIGATION — same visual language as the HR dashboard, with
-        // employee and supervisor-specific destinations.
+        // SHARED WORKSPACE SHELL — same visual framework as the Admin dashboard,
+        // with employee and supervisor-specific destinations.
         // ------------------------------------------------------------------
         private Panel BuildTopNavigation()
         {
-            var topBar = new Panel { Dock = DockStyle.Top, Height = 74, BackColor = Color.White };
-            topBar.Paint += (s, e) =>
+            var shell = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+            var sidebar = new Panel
             {
-                using var border = new Pen(Theme.CardBorder);
-                e.Graphics.DrawLine(border, 0, topBar.Height - 1, topBar.Width, topBar.Height - 1);
+                Dock = DockStyle.Left, Width = 210, BackColor = Theme.Navy,
+                Padding = Padding.Empty
             };
-            var brand = new Panel { Dock = DockStyle.Left, Width = 158, BackColor = Color.White };
+            var brand = new Panel { Dock = DockStyle.Top, Height = 158, BackColor = Theme.Navy };
             brand.Paint += (s, e) =>
             {
-                using (var path = Gfx.Round(new RectangleF(20, 18, 38, 38), 10))
-                using (var b = new SolidBrush(Theme.Accent)) e.Graphics.FillPath(b, path);
-                TextRenderer.DrawText(e.Graphics, "P", Theme.H2, new Rectangle(20, 18, 38, 38), Color.White,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                TextRenderer.DrawText(e.Graphics, "PAYROLL", Theme.BodyBold,
-                    new Point(68, 27), Theme.TextDark);
+                using (var path = Gfx.Round(new RectangleF(27, 20, 48, 48), 14))
+                using (var b = new SolidBrush(Theme.AccentDark)) e.Graphics.FillPath(b, path);
+                Icons.Draw(e.Graphics, IconKind.Grid, new Rectangle(38, 31, 26, 26), Color.White, 1.9f);
+                TextRenderer.DrawText(e.Graphics, "PayrollPro", new Font("Segoe UI Semibold", 18f),
+                    new Point(27, 82), Color.White);
+                TextRenderer.DrawText(e.Graphics, "Manage. Pay. Grow.", Theme.Small,
+                    new Point(28, 111), Theme.SidebarText);
             };
 
             var nav = new FlowLayoutPanel
             {
-                Dock = DockStyle.Fill, FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = false, AutoScroll = true, BackColor = Color.White,
-                Padding = new Padding(0, 15, 0, 0)
+                Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+                WrapContents = false, AutoScroll = true, BackColor = Theme.Navy,
+                Padding = new Padding(0, 10, 0, 8)
             };
-            navPayroll = CreateTopNavigationButton("My Payroll", IconKind.Chart);
-            navPayslips = CreateTopNavigationButton("My Payslips", IconKind.Card);
-            navCalendar = CreateTopNavigationButton("My Calendar", IconKind.Calendar);
-            navLeave = CreateTopNavigationButton("My Leave", IconKind.Calendar);
-            navTickets = CreateTopNavigationButton("My Tickets", IconKind.Bell);
+            nav.Controls.Add(new Label
+            {
+                Text = "MY WORKSPACE", Font = new Font("Segoe UI Semibold", 8.5f),
+                ForeColor = Color.FromArgb(120, 143, 180), BackColor = Theme.Navy,
+                Width = sidebar.Width - 32, Height = 18, Margin = new Padding(18, 0, 0, 1)
+            });
+            navPayroll = CreateSidebarNavigationButton("My Payroll", IconKind.Chart);
+            navAttendance = CreateSidebarNavigationButton("Attendance", IconKind.Calendar);
+            navPayslips = CreateSidebarNavigationButton("My Payslips", IconKind.Card);
+            navCalendar = CreateSidebarNavigationButton("My Calendar", IconKind.Calendar);
+            navLeave = CreateSidebarNavigationButton("My Leave", IconKind.Calendar);
+            navTickets = CreateSidebarNavigationButton("My Tickets", IconKind.Bell);
             navPayroll.Click += (s, e) => Navigate("payroll");
+            navAttendance.Click += (s, e) => Navigate("attendance");
             navPayslips.Click += (s, e) => Navigate("payslips");
             navCalendar.Click += (s, e) => Navigate("calendar");
             navLeave.Click += (s, e) => Navigate("leave");
             navTickets.Click += (s, e) => Navigate("tickets");
             nav.Controls.Add(navPayroll);
+            nav.Controls.Add(navAttendance);
             nav.Controls.Add(navPayslips);
             nav.Controls.Add(navCalendar);
             nav.Controls.Add(navLeave);
             nav.Controls.Add(navTickets);
             if (canManageAttendance)
             {
+                nav.Controls.Add(new Label
+                {
+                    Text = "TEAM", Font = new Font("Segoe UI Semibold", 8.5f),
+                    ForeColor = Color.FromArgb(120, 143, 180), BackColor = Theme.Navy,
+                    Width = sidebar.Width - 32, Height = 18, Margin = new Padding(18, 5, 0, 1)
+                });
                 navTeamAttendance = new SidebarButton
                 {
                     Text = "Team Attendance", Icon = IconKind.Users,
-                    Width = TextRenderer.MeasureText("Team Attendance", Theme.Body).Width + 52,
-                    Height = 44, Margin = new Padding(2, 0, 2, 0),
-                    TopNavigation = true
+                    Width = sidebar.Width, Height = 44, Margin = Padding.Empty,
+                    TopNavigation = false, Font = Theme.BodyBold
                 };
-                navTeamAttendance.Click += (s, e) => Navigate("attendance");
+                navTeamAttendance.Click += (s, e) => Navigate("team-attendance");
                 nav.Controls.Add(navTeamAttendance);
             }
+
+            navPayroll.Active = true;
+
+            var sidebarFooter = new Panel { Dock = DockStyle.Bottom, Height = 58, BackColor = Theme.Navy };
+            var logoutBtn = new SidebarButton
+            {
+                Text = "Logout", Icon = IconKind.Logout, Width = sidebar.Width, Height = 46,
+                Location = new Point(0, 6), Margin = Padding.Empty, TopNavigation = false,
+                Font = Theme.BodyBold
+            };
+            logoutBtn.Click += (s, e) => Logout();
+            sidebarFooter.Controls.Add(logoutBtn);
+            sidebar.Controls.Add(nav);
+            sidebar.Controls.Add(sidebarFooter);
+            sidebar.Controls.Add(brand);
+
+            var topBar = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Color.White };
+            topBar.Paint += (s, e) =>
+            {
+                using var border = new Pen(Theme.CardBorder);
+                e.Graphics.DrawLine(border, 0, topBar.Height - 1, topBar.Width, topBar.Height - 1);
+            };
+            var searchHost = new Panel
+            {
+                Location = new Point(26, 19), Size = new Size(340, 38),
+                BackColor = Theme.SearchBg
+            };
+            searchHost.Paint += (s, e) =>
+            {
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var path = Gfx.Round(new RectangleF(0, 0, searchHost.Width - 1, searchHost.Height - 1), 19);
+                using var brush = new SolidBrush(Theme.SearchBg);
+                e.Graphics.FillPath(brush, path);
+                Icons.Draw(e.Graphics, IconKind.Search, new Rectangle(15, 9, 20, 20), Theme.TextDark, 1.8f);
+            };
+            var search = new TextBox
+            {
+                Location = new Point(44, 5), Width = searchHost.Width - 58, Height = 28,
+                BorderStyle = BorderStyle.None, BackColor = Theme.SearchBg, Font = Theme.Body,
+                PlaceholderText = "Search employees, departments..."
+            };
+            searchHost.Controls.Add(search);
 
             var right = new FlowLayoutPanel
             {
                 Dock = DockStyle.Right, AutoSize = true, WrapContents = false,
                 FlowDirection = FlowDirection.LeftToRight, BackColor = Color.White,
-                Padding = new Padding(0, 15, 18, 0)
+                Padding = new Padding(0, 15, 24, 0)
             };
-            var profile = new Panel
+            var profile = new RoleProfileChip
             {
-                Size = new Size(150, 44), Cursor = Cursors.Hand,
-                BackColor = Color.White, Margin = new Padding(0, 0, 8, 0)
-            };
-            profile.Paint += (s, e) =>
-            {
-                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-                using (var b = new SolidBrush(Theme.AccentDark)) e.Graphics.FillEllipse(b, 0, 2, 36, 36);
-                TextRenderer.DrawText(e.Graphics, Initials(username), Theme.SmallBold,
-                    new Rectangle(0, 2, 36, 36), Color.White,
-                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
-                TextRenderer.DrawText(e.Graphics, username, Theme.BodyBold,
-                    new Rectangle(44, 2, 106, 36), Theme.TextDark,
-                    TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+                Size = new Size(150, 46), Cursor = Cursors.Hand,
+                BackColor = Color.White, Margin = new Padding(0, 0, 0, 0), UserName = username
             };
             var profileMenu = new ContextMenuStrip();
             profileMenu.Items.Add(new ToolStripMenuItem("Signed in as " + username) { Enabled = false });
@@ -149,44 +195,37 @@ namespace PAYROLL
             };
             profileMenu.Items.Add(profileLogout);
             profile.Click += (s, e) => profileMenu.Show(profile, new Point(0, profile.Height));
-            notificationButton = new Button
+            notificationButton = new NotificationBell
             {
-                Text = "Notifications", Size = new Size(112, 34), FlatStyle = FlatStyle.Flat,
-                BackColor = Color.White, ForeColor = Theme.TextDark, Font = Theme.SmallBold,
-                Margin = new Padding(0, 5, 8, 0)
+                Icon = IconKind.Bell, Size = new Size(46, 46), Margin = new Padding(0, 0, 10, 0)
             };
-            notificationButton.FlatAppearance.BorderColor = Theme.CardBorder;
             notificationButton.Click += (s, e) => OpenNotifications();
-
-            var logoutBtn = new SidebarButton
-            {
-                Text = "Logout", Icon = IconKind.Logout, Width = 108, Height = 44,
-                Margin = new Padding(0), TopNavigation = true
-            };
-            logoutBtn.Click += (s, e) =>
-            {
-                var login = new LoginForm();
-                login.Show();
-                Close();
-            };
-            right.Controls.Add(profile);
             right.Controls.Add(notificationButton);
-            right.Controls.Add(logoutBtn);
-
-            topBar.Controls.Add(nav);
+            right.Controls.Add(profile);
+            topBar.Controls.Add(searchHost);
             topBar.Controls.Add(right);
-            topBar.Controls.Add(brand);
-            return topBar;
+            var workspace = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+            workspace.Controls.Add(workspaceMain);
+            workspace.Controls.Add(topBar);
+            shell.Controls.Add(workspace);
+            shell.Controls.Add(sidebar);
+            return shell;
         }
 
-        private static SidebarButton CreateTopNavigationButton(string text, IconKind icon)
+        private static SidebarButton CreateSidebarNavigationButton(string text, IconKind icon)
             => new SidebarButton
             {
                 Text = text, Icon = icon,
-                Width = TextRenderer.MeasureText(text, Theme.Body).Width + 52,
-                Height = 44,
-                Margin = new Padding(2, 0, 2, 0), TopNavigation = true
+                Width = 210, Height = 44,
+                Margin = Padding.Empty, TopNavigation = false, Font = Theme.BodyBold
             };
+
+        private void Logout()
+        {
+            var login = new LoginForm();
+            login.Show();
+            Close();
+        }
 
         private static string Initials(string name)
         {
@@ -200,14 +239,32 @@ namespace PAYROLL
         // ------------------------------------------------------------------
         private void BuildMain(Panel main)
         {
+            workspaceMain = main;
             main.Padding = new Padding(24, 14, 24, 16);
-            var header = new Panel { Dock = DockStyle.Top, Height = 62, BackColor = Theme.Bg };
+            var header = new Panel { Dock = DockStyle.Top, Height = 76, BackColor = Theme.Bg };
+            var headerIcon = new Panel { Location = new Point(0, 12), Size = new Size(48, 48), BackColor = Theme.Bg };
+            headerIcon.Paint += (s, e) =>
+            {
+                using var brush = new SolidBrush(Theme.Accent);
+                e.Graphics.FillRectangle(brush, 2, 2, 20, 20);
+                e.Graphics.FillRectangle(brush, 26, 2, 20, 20);
+                e.Graphics.FillRectangle(brush, 2, 26, 20, 20);
+                e.Graphics.FillRectangle(brush, 26, 26, 20, 20);
+            };
             headerTitle = new Label
             {
-                Text = "My Payroll", Font = Theme.H1, ForeColor = Theme.TextDark,
-                Location = new Point(2, 14), AutoSize = true, BackColor = Theme.Bg
+                Text = "My Payroll", Font = new Font("Segoe UI Semibold", 24f), ForeColor = Theme.TextDark,
+                Location = new Point(64, 5), AutoSize = true, BackColor = Theme.Bg
             };
+            var headerSubtitle = new Label
+            {
+                Text = "Welcome back, " + username + "! Here's what's happening today.",
+                Font = new Font("Segoe UI", 10.5f), ForeColor = Theme.AccentDark,
+                Location = new Point(65, 45), AutoSize = true, BackColor = Theme.Bg
+            };
+            header.Controls.Add(headerIcon);
             header.Controls.Add(headerTitle);
+            header.Controls.Add(headerSubtitle);
 
             warningBanner = new Label
             {
@@ -226,18 +283,20 @@ namespace PAYROLL
         private void Navigate(string view)
         {
             navPayroll.Active = view == "payroll";
+            navAttendance.Active = view == "attendance";
             navPayslips.Active = view == "payslips";
             navCalendar.Active = view == "calendar";
             navLeave.Active = view == "leave";
             navTickets.Active = view == "tickets";
             navPayroll.Invalidate();
+            navAttendance.Invalidate();
             navPayslips.Invalidate();
             navCalendar.Invalidate();
             navLeave.Invalidate();
             navTickets.Invalidate();
             if (navTeamAttendance != null)
             {
-                navTeamAttendance.Active = view == "attendance";
+                navTeamAttendance.Active = view == "team-attendance";
                 navTeamAttendance.Invalidate();
             }
 
@@ -269,7 +328,12 @@ namespace PAYROLL
                 headerTitle.Text = "My Leave";
                 ShowMyLeave();
             }
-            else if (view == "attendance" && canManageAttendance)
+            else if (view == "attendance")
+            {
+                headerTitle.Text = "Attendance DTR";
+                ShowAttendance();
+            }
+            else if (view == "team-attendance" && canManageAttendance)
             {
                 headerTitle.Text = "Team Attendance";
                 ShowTeamAttendance();
@@ -285,6 +349,17 @@ namespace PAYROLL
         {
             teamAttendancePanel = new CompanyPanel(employeeId, attendanceOnly: true,
                 attendanceDepartmentScopeId: attendanceDepartmentScopeId)
+            {
+                Dock = DockStyle.Fill
+            };
+            contentHost.Controls.Add(teamAttendancePanel);
+            teamAttendancePanel.RefreshAll();
+        }
+
+        private void ShowAttendance()
+        {
+            teamAttendancePanel = new CompanyPanel(employeeId, attendanceOnly: true,
+                attendanceDepartmentScopeId: null)
             {
                 Dock = DockStyle.Fill
             };
@@ -828,9 +903,14 @@ namespace PAYROLL
             try
             {
                 int unread = EmployeeNotificationService.CountUnread(employeeId);
-                notificationButton.Text = unread > 0 ? $"Notifications ({unread})" : "Notifications";
+                notificationButton.Count = unread;
+                notificationButton.Invalidate();
             }
-            catch { notificationButton.Text = "Notifications"; }
+            catch
+            {
+                notificationButton.Count = 0;
+                notificationButton.Invalidate();
+            }
         }
 
         private void OpenNotifications()
@@ -896,6 +976,49 @@ namespace PAYROLL
             panel.Controls.Add(title);
             panel.Controls.Add(grid);
             contentHost.Controls.Add(panel);
+        }
+
+        private sealed class NotificationBell : IconButton
+        {
+            [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+            public int Count { get; set; }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                if (Count <= 0) return;
+                var g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                var badge = new Rectangle(Width - 19, 1, 18, 18);
+                using (var fill = new SolidBrush(Color.FromArgb(239, 68, 68))) g.FillEllipse(fill, badge);
+                using var font = new Font("Segoe UI Semibold", 7.5f);
+                TextRenderer.DrawText(g, Count > 9 ? "9+" : Count.ToString(), font, badge, Color.White,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding);
+            }
+        }
+
+        private sealed class RoleProfileChip : Control
+        {
+            [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+            public string UserName { get; set; } = "Employee";
+
+            public RoleProfileChip()
+            {
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                         ControlStyles.OptimizedDoubleBuffer, true);
+                Cursor = Cursors.Hand;
+            }
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using (var b = new SolidBrush(Theme.AccentDark)) g.FillEllipse(b, 0, 2, 36, 36);
+                TextRenderer.DrawText(g, Initials(UserName), Theme.SmallBold, new Rectangle(0, 2, 36, 36),
+                    Color.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                TextRenderer.DrawText(g, UserName, Theme.BodyBold, new Rectangle(44, 2, Width - 44, 36),
+                    Theme.TextDark, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
+            }
         }
     }
 }

@@ -38,8 +38,7 @@ internal static class OwnerPasscodeService
 
     public static bool Configure(string connectionString, string passcode, string configuredBy)
     {
-        if (passcode.Length < 12 || passcode.Length > 256)
-            throw new ArgumentException("The owner passcode must be between 12 and 256 characters.");
+        ValidatePasscode(passcode);
 
         byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
         byte[] hash = DeriveHash(passcode, salt, HashIterations);
@@ -64,6 +63,49 @@ internal static class OwnerPasscodeService
             catch (MySqlException ex) when (ex.Number == 1062)
             {
                 return false; // Never replace an already-configured owner passcode here.
+            }
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(salt);
+            CryptographicOperations.ZeroMemory(hash);
+        }
+    }
+
+    public static void Change(string connectionString, string passcode, string changedBy)
+    {
+        ValidatePasscode(passcode);
+
+        byte[] salt = RandomNumberGenerator.GetBytes(SaltSize);
+        byte[] hash = DeriveHash(passcode, salt, HashIterations);
+        try
+        {
+            using var connection = new MySqlConnection(connectionString);
+            connection.Open();
+            EnsureSchema(connection);
+            using var update = new MySqlCommand(@"
+                UPDATE OwnerSecuritySettings SET
+                    PasscodeHash=@Hash, PasscodeSalt=@Salt, HashIterations=@Iterations,
+                    ConfiguredBy=@ConfiguredBy, ConfiguredAt=CURRENT_TIMESTAMP,
+                    FailedAttempts=0, LockedUntilUtc=NULL
+                WHERE SettingsID=@ID", connection);
+            update.Parameters.AddWithValue("@ID", SettingsId);
+            update.Parameters.AddWithValue("@Hash", Convert.ToHexString(hash));
+            update.Parameters.AddWithValue("@Salt", Convert.ToHexString(salt));
+            update.Parameters.AddWithValue("@Iterations", HashIterations);
+            update.Parameters.AddWithValue("@ConfiguredBy", string.IsNullOrWhiteSpace(changedBy) ? "Admin" : changedBy);
+            if (update.ExecuteNonQuery() == 0)
+            {
+                using var insert = new MySqlCommand(@"
+                    INSERT INTO OwnerSecuritySettings
+                        (SettingsID, PasscodeHash, PasscodeSalt, HashIterations, ConfiguredBy)
+                    VALUES (@ID, @Hash, @Salt, @Iterations, @ConfiguredBy)", connection);
+                insert.Parameters.AddWithValue("@ID", SettingsId);
+                insert.Parameters.AddWithValue("@Hash", Convert.ToHexString(hash));
+                insert.Parameters.AddWithValue("@Salt", Convert.ToHexString(salt));
+                insert.Parameters.AddWithValue("@Iterations", HashIterations);
+                insert.Parameters.AddWithValue("@ConfiguredBy", string.IsNullOrWhiteSpace(changedBy) ? "Admin" : changedBy);
+                insert.ExecuteNonQuery();
             }
         }
         finally
@@ -212,6 +254,12 @@ internal static class OwnerPasscodeService
         {
             CryptographicOperations.ZeroMemory(passcodeBytes);
         }
+    }
+
+    private static void ValidatePasscode(string passcode)
+    {
+        if (string.IsNullOrWhiteSpace(passcode) || passcode.Length > 256 || !PasswordPolicy.IsValid(passcode))
+            throw new ArgumentException("The owner passcode must be at least 12 characters and include uppercase, lowercase, and a special character.");
     }
 
     private static DateTime ToUtcDateTime(object value)

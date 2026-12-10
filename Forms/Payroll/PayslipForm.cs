@@ -56,7 +56,11 @@ namespace PAYROLL
                     DefaultHourlyRate = PayrollDefaults.DefaultHourlyRate,
                 };
             }
-            try { companyBenefits.AddRange(CompanyService.ListBenefits()); }
+            try
+            {
+                foreach (var benefit in CompanyService.ListBenefits())
+                    if (benefit.IsActive) companyBenefits.Add(benefit);
+            }
             catch (Exception ex)
             {
                 MessageBox.Show("Could not load company benefits: " + ex.Message,

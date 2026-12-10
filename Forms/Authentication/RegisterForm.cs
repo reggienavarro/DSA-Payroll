@@ -78,6 +78,11 @@ namespace PAYROLL
             txtUsername = userBox;
             txtPassword = passBox;
             txtConfirmPassword = confirmBox;
+            passBox.PlaceholderText = PasswordPolicy.Hint;
+            confirmBox.PlaceholderText = "Re-enter your password";
+            var passwordHint = new ToolTip();
+            passwordHint.SetToolTip(passBox, PasswordPolicy.Hint);
+            passwordHint.SetToolTip(confirmBox, PasswordPolicy.Hint);
 
             errorLabel = new Label
             {
@@ -178,6 +183,12 @@ namespace PAYROLL
             if (!int.TryParse(employeeIdText, out int employeeId))
             {
                 ShowError("Employee ID must be a number.");
+                return;
+            }
+            if (!PasswordPolicy.IsValid(password))
+            {
+                ShowError(PasswordPolicy.ValidationMessage);
+                txtPassword.Focus();
                 return;
             }
             if (password != confirm)

@@ -35,6 +35,9 @@ namespace PAYROLL
         public decimal DefaultAmount;
         // Explains why this company-wide pay item appears on a payslip.
         public string Source = "Company policy";
+        // Disabled items remain configurable in Company Settings but are not
+        // copied to newly generated payslips.
+        public bool IsActive = true;
     }
 
     public class PayslipFormatConfig
@@ -134,10 +137,12 @@ namespace PAYROLL
                     BenefitID INT AUTO_INCREMENT PRIMARY KEY,
                     BenefitName VARCHAR(120) NOT NULL UNIQUE,
                     DefaultAmount DECIMAL(12,2) NOT NULL DEFAULT 0,
-                    Source VARCHAR(80) NOT NULL DEFAULT 'Company policy'
+                    Source VARCHAR(80) NOT NULL DEFAULT 'Company policy',
+                    IsActive TINYINT(1) NOT NULL DEFAULT 1
                 )", con))
                 benefits.ExecuteNonQuery();
             EnsureBenefitColumn(con, "Source", "VARCHAR(80) NOT NULL DEFAULT 'Company policy'");
+            EnsureBenefitColumn(con, "IsActive", "TINYINT(1) NOT NULL DEFAULT 1");
             using (var items = new MySqlCommand(@"
                 CREATE TABLE IF NOT EXISTS PayslipBenefitItems (
                     BenefitItemID INT AUTO_INCREMENT PRIMARY KEY,
@@ -283,7 +288,7 @@ namespace PAYROLL
             var list = new List<CompanyBenefit>();
             using var con = new MySqlConnection(AppConfig.ConnectionString);
             using var cmd = new MySqlCommand(
-                "SELECT BenefitID, BenefitName, DefaultAmount, Source FROM CompanyBenefits ORDER BY BenefitName", con);
+                "SELECT BenefitID, BenefitName, DefaultAmount, Source, IsActive FROM CompanyBenefits ORDER BY BenefitName", con);
             con.Open();
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
@@ -292,7 +297,8 @@ namespace PAYROLL
                     BenefitId = Convert.ToInt32(reader["BenefitID"]),
                     BenefitName = reader["BenefitName"].ToString() ?? "",
                     DefaultAmount = Convert.ToDecimal(reader["DefaultAmount"]),
-                    Source = reader["Source"].ToString() ?? "Company policy"
+                    Source = reader["Source"].ToString() ?? "Company policy",
+                    IsActive = Convert.ToBoolean(reader["IsActive"])
                 });
             return list;
         }
@@ -306,6 +312,18 @@ namespace PAYROLL
             cmd.Parameters.AddWithValue("@Name", name);
             cmd.Parameters.AddWithValue("@Amount", amount);
             cmd.Parameters.AddWithValue("@Source", string.IsNullOrWhiteSpace(source) ? "Company policy" : source.Trim());
+            con.Open();
+            cmd.ExecuteNonQuery();
+        }
+
+        public static void SetBenefitActive(int benefitId, bool isActive)
+        {
+            EnsureBenefitsSchema();
+            using var con = new MySqlConnection(AppConfig.ConnectionString);
+            using var cmd = new MySqlCommand(
+                "UPDATE CompanyBenefits SET IsActive=@IsActive WHERE BenefitID=@ID", con);
+            cmd.Parameters.AddWithValue("@IsActive", isActive);
+            cmd.Parameters.AddWithValue("@ID", benefitId);
             con.Open();
             cmd.ExecuteNonQuery();
         }

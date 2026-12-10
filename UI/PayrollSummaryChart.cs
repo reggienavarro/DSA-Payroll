@@ -99,13 +99,14 @@ namespace PAYROLL.UI
             }
             var centerFont = new Font("Segoe UI Semibold", 17f);
             int centerX = donut.X + dia / 2, centerY = donut.Y + dia / 2;
-            var centerPercentSize = TextRenderer.MeasureText(centerPercent, centerFont);
+            // Keep a generous fixed text box inside the donut. A measured-width
+            // box can be too tight for the percent sign at smaller card sizes.
             TextRenderer.DrawText(g, centerPercent, centerFont,
-                new Rectangle(centerX - centerPercentSize.Width / 2, centerY - 22, centerPercentSize.Width + 2, 24),
-                Theme.TextDark, TextFormatFlags.HorizontalCenter);
+                new Rectangle(centerX - 58, centerY - 25, 116, 30),
+                Theme.TextDark, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             TextRenderer.DrawText(g, centerLabel, Theme.Small,
-                new Rectangle(centerX - 70, centerY + 2, 140, 20), Theme.TextGray,
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.EndEllipsis);
+                new Rectangle(centerX - 82, centerY + 3, 164, 24), Theme.TextGray,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis);
 
             int lx = donut.Right + 24;
             int ly = Math.Max(62, (Height - Math.Max(1, slices.Count) * 46) / 2);

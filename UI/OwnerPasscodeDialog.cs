@@ -5,6 +5,118 @@ namespace PAYROLL.UI;
 
 internal static class OwnerPasscodeDialog
 {
+    public static bool Change(
+        IWin32Window owner, string currentUser, Func<string, bool> savePasscode)
+    {
+        using var dialog = new Form
+        {
+            Text = "Change role-assignment passcode",
+            StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            MinimizeBox = false,
+            MaximizeBox = false,
+            ShowInTaskbar = false,
+            ClientSize = new Size(470, 270),
+            BackColor = Color.White,
+            Font = Theme.Body
+        };
+
+        var heading = new Label
+        {
+            Text = "Change role-assignment passcode",
+            Font = Theme.H2,
+            ForeColor = Theme.TextDark,
+            AutoSize = true,
+            Location = new Point(22, 16),
+            BackColor = Color.White
+        };
+        var explanation = new Label
+        {
+            Text = $"Signed in as {currentUser}. This passcode protects admin account-role changes.",
+            Font = Theme.Small,
+            ForeColor = Theme.TextGray,
+            Size = new Size(426, 30),
+            Location = new Point(22, 48),
+            BackColor = Color.White
+        };
+        var passcodeLabel = new Label
+        {
+            Text = "NEW PASSCODE:", Font = Theme.BodyBold, ForeColor = Theme.TextDark,
+            AutoSize = true, Location = new Point(22, 94), BackColor = Color.White
+        };
+        var passcodeBox = new TextBox
+        {
+            Location = new Point(154, 90), Size = new Size(274, 30),
+            UseSystemPasswordChar = true, MaxLength = 256, Font = Theme.Body,
+            PlaceholderText = PAYROLL.PasswordPolicy.Hint
+        };
+        var confirmLabel = new Label
+        {
+            Text = "CONFIRM:", Font = Theme.BodyBold, ForeColor = Theme.TextDark,
+            AutoSize = true, Location = new Point(22, 130), BackColor = Color.White
+        };
+        var confirmBox = new TextBox
+        {
+            Location = new Point(154, 126), Size = new Size(274, 30),
+            UseSystemPasswordChar = true, MaxLength = 256, Font = Theme.Body,
+            PlaceholderText = "Re-enter the passcode"
+        };
+        var passwordHint = new ToolTip();
+        passwordHint.SetToolTip(passcodeBox, PAYROLL.PasswordPolicy.Hint);
+        passwordHint.SetToolTip(confirmBox, PAYROLL.PasswordPolicy.Hint);
+        var error = new Label
+        {
+            Text = "", Location = new Point(154, 160), Size = new Size(274, 34),
+            ForeColor = Theme.RedText, Font = Theme.Small, BackColor = Color.White,
+            Visible = false
+        };
+        var saveButton = CreateButton("Save passcode", new Point(205, 218), Theme.Accent, Color.White, Theme.BodyBold);
+        var cancelButton = CreateButton("Cancel", new Point(338, 218), Color.FromArgb(238, 241, 245), Theme.TextDark, Theme.Body);
+        cancelButton.DialogResult = DialogResult.Cancel;
+
+        saveButton.Click += (_, _) =>
+        {
+            string passcode = passcodeBox.Text;
+            if (!PAYROLL.PasswordPolicy.IsValid(passcode))
+            {
+                error.Text = PAYROLL.PasswordPolicy.ValidationMessage;
+                error.Visible = true;
+                passcodeBox.Focus();
+                return;
+            }
+            if (!string.Equals(passcode, confirmBox.Text, StringComparison.Ordinal))
+            {
+                error.Text = "The passcodes do not match.";
+                error.Visible = true;
+                confirmBox.Clear();
+                confirmBox.Focus();
+                return;
+            }
+
+            try
+            {
+                savePasscode(passcode);
+                dialog.DialogResult = DialogResult.OK;
+                dialog.Close();
+            }
+            catch (Exception ex)
+            {
+                error.Text = "Could not save the passcode: " + ex.Message;
+                error.Visible = true;
+            }
+        };
+
+        dialog.Controls.AddRange(new Control[]
+        {
+            heading, explanation, passcodeLabel, passcodeBox, confirmLabel, confirmBox,
+            error, saveButton, cancelButton
+        });
+        dialog.AcceptButton = saveButton;
+        dialog.CancelButton = cancelButton;
+        dialog.Shown += (_, _) => passcodeBox.Focus();
+        return dialog.ShowDialog(owner) == DialogResult.OK;
+    }
+
     public static bool Configure(
         IWin32Window owner, string employeeName, string roleDisplay, string currentUser, Func<string, bool> savePasscode)
     {
@@ -55,7 +167,8 @@ internal static class OwnerPasscodeDialog
             Size = new Size(296, 30),
             UseSystemPasswordChar = true,
             MaxLength = 256,
-            Font = Theme.Body
+            Font = Theme.Body,
+            PlaceholderText = PAYROLL.PasswordPolicy.Hint
         };
         var confirmLabel = new Label
         {
@@ -72,8 +185,12 @@ internal static class OwnerPasscodeDialog
             Size = new Size(296, 30),
             UseSystemPasswordChar = true,
             MaxLength = 256,
-            Font = Theme.Body
+            Font = Theme.Body,
+            PlaceholderText = "Re-enter the passcode"
         };
+        var passwordHint = new ToolTip();
+        passwordHint.SetToolTip(passcodeBox, PAYROLL.PasswordPolicy.Hint);
+        passwordHint.SetToolTip(confirmBox, PAYROLL.PasswordPolicy.Hint);
         var error = new Label
         {
             Text = "",
@@ -91,9 +208,9 @@ internal static class OwnerPasscodeDialog
         saveButton.Click += (_, _) =>
         {
             string passcode = passcodeBox.Text;
-            if (passcode.Length < 12)
+            if (!PAYROLL.PasswordPolicy.IsValid(passcode))
             {
-                error.Text = "Use at least 12 characters.";
+                error.Text = PAYROLL.PasswordPolicy.ValidationMessage;
                 error.Visible = true;
                 passcodeBox.Focus();
                 return;

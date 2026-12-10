@@ -25,14 +25,17 @@ namespace PAYROLL
         private ComboBox payrollModeCombo = null!;
         private Label payrollPolicyStatus = null!;
         private DataGridView benefitsGrid = null!;
-        private DataGridView calendarEventsGrid = null!;
+        private AttendanceDataGridView calendarEventsGrid = null!;
         private FlowLayoutPanel calendarDepartmentCards = null!;
-        private MonthCalendar calendarMonth = null!;
+        private TableLayoutPanel calendarDetails = null!;
+        private MonthlyCalendarControl calendarMonth = null!;
         private Label calendarDateLabel = null!, calendarHolidayLabel = null!;
         private int? selectedCalendarDepartmentId;
         private bool loadingCalendar;
         private DataGridView departmentsGrid = null!;
         private TextBox departmentName = null!;
+        private ComboBox calendarDepartmentFilter = null!;
+        private bool loadingDepartmentFilter;
         private readonly System.Windows.Forms.Timer calendarRefreshTimer = new() { Interval = 30000 };
         private TabControl companyTabs = null!;
         private FlowLayoutPanel settingsNav = null!;
@@ -67,11 +70,23 @@ namespace PAYROLL
                 companyTabs.TabPages.Add(BuildBenefitsTab());
                 companyTabs.TabPages.Add(BuildPayslipFormatTab());
                 companyTabs.TabPages.Add(BuildPayrollPolicyTab());
+                companyTabs.TabPages.Add(BuildAccountSecurityTab());
             }
             companyTabs.TabPages.Add(BuildCalendarTab());
             if (!attendanceOnly)
                 companyTabs.TabPages.Add(BuildDepartmentsTab());
-            BuildSettingsNavigation();
+            if (attendanceOnly)
+            {
+                // Attendance has one view only. Hide the shared Company
+                // Settings button strip so the DTR content starts at the top.
+                settingsNav.Visible = false;
+                settingsNav.Height = 0;
+                settingsNav.Padding = Padding.Empty;
+            }
+            else
+            {
+                BuildSettingsNavigation();
+            }
             companyTabs.SelectedIndexChanged += (s, e) => UpdateSettingsNavigation();
             content.Controls.Add(companyTabs);
             content.Controls.Add(settingsNav);
@@ -146,9 +161,9 @@ namespace PAYROLL
             }
         }
 
-        private static Panel BuildPageHeader(string title, string description)
+        private static Panel BuildPageHeader(string title, string description, int height = 70)
         {
-            var header = new Panel { Dock = DockStyle.Top, Height = 70, BackColor = Theme.Bg };
+            var header = new Panel { Dock = DockStyle.Top, Height = height, BackColor = Theme.Bg };
             var titleLabel = new Label
             {
                 Text = title, Dock = DockStyle.Top, Height = 30,
@@ -220,7 +235,7 @@ namespace PAYROLL
             var cardDescription = new Label
             {
                 Text = "Basic pay and statutory deductions are always included for accurate payroll records.",
-                Location = new Point(18, 33), Size = new Size(760, 19), AutoEllipsis = true, Font = CompanySmall,
+                Location = new Point(18, 33), Size = new Size(760, 19), AutoEllipsis = false, Font = CompanySmall,
                 ForeColor = Theme.TextGray, BackColor = Color.White
             };
             cardHeader.Controls.Add(cardDescription);
@@ -263,7 +278,11 @@ namespace PAYROLL
                 PressedColor = Theme.NavyHover, BorderColor = Theme.AccentSoft, BorderWidth = 1,
                 SurroundColor = Color.White
             };
-            managePayItems.Click += (s, e) => companyTabs.SelectedIndex = 0;
+            managePayItems.Click += (s, e) =>
+            {
+                companyTabs.SelectedIndex = 0;
+                benefitNameBox.Focus();
+            };
             actionBar.Controls.Add(managePayItems);
             actionBar.Resize += (s, e) =>
                 actionNote.Width = Math.Max(0, actionBar.ClientSize.Width - actionNote.Left - managePayItems.Width - 24);
@@ -443,6 +462,64 @@ namespace PAYROLL
             }
         }
 
+        private TabPage BuildAccountSecurityTab()
+        {
+            var page = new TabPage("Account Security")
+            {
+                BackColor = Theme.Bg, Padding = Padding.Empty
+            };
+            var securityCard = BuildCard(226);
+            securityCard.Padding = new Padding(18, 16, 18, 14);
+
+            var title = new Label
+            {
+                Text = "Role-assignment passcode", Location = new Point(18, 16),
+                Size = new Size(360, 28), Font = CompanyBodyBold,
+                ForeColor = Theme.TextDark, BackColor = Color.White
+            };
+            var description = new Label
+            {
+                Text = "Change the passcode required when assigning an employee account role. The new passcode is stored securely as a salted hash.",
+                Location = new Point(18, 50), Size = new Size(720, 42),
+                Font = CompanySmall, ForeColor = Theme.TextGray,
+                BackColor = Color.White, AutoEllipsis = false
+            };
+            var changeButton = new ModernButton
+            {
+                Text = "Change passcode", Location = new Point(18, 112),
+                Size = new Size(178, 38), SurroundColor = Color.White,
+                FillColor = Theme.Accent, PressedColor = Theme.AccentDark,
+                ForeColor = Color.White
+            };
+            var status = new Label
+            {
+                Text = "Only administrators should change this passcode.",
+                Location = new Point(18, 164), Size = new Size(720, 28),
+                Font = CompanySmall, ForeColor = Theme.TextGray,
+                BackColor = Color.White
+            };
+            changeButton.Click += (s, e) =>
+            {
+                bool changed = OwnerPasscodeDialog.Change(this, "Admin", passcode =>
+                {
+                    OwnerPasscodeService.Change(AppConfig.ConnectionString, passcode, "Admin");
+                    return true;
+                });
+                status.Text = changed
+                    ? "Role-assignment passcode changed successfully."
+                    : "No changes were made.";
+                status.ForeColor = changed ? Color.FromArgb(4, 120, 87) : Theme.TextGray;
+            };
+
+            securityCard.Controls.Add(title);
+            securityCard.Controls.Add(description);
+            securityCard.Controls.Add(changeButton);
+            securityCard.Controls.Add(status);
+            page.Controls.Add(securityCard);
+            page.Controls.Add(BuildPageHeader("Account security", "Manage the administrator passcode used to authorize account-role changes."));
+            return page;
+        }
+
         private sealed class PayrollPeriodOption
         {
             public int Days { get; }
@@ -456,6 +533,18 @@ namespace PAYROLL
             public bool Automatic { get; }
             private readonly string label;
             public PayrollModeOption(bool automatic, string label) { Automatic = automatic; this.label = label; }
+            public override string ToString() => label;
+        }
+
+        private sealed class DepartmentFilterOption
+        {
+            public int? DepartmentId { get; }
+            private readonly string label;
+            public DepartmentFilterOption(int? departmentId, string label)
+            {
+                DepartmentId = departmentId;
+                this.label = label;
+            }
             public override string ToString() => label;
         }
 
@@ -631,20 +720,37 @@ namespace PAYROLL
             };
             var benefitsDescription = new Label
             {
-                Text = "These items are included only on future payslips.", Location = new Point(18, 32), Size = new Size(420, 18),
+                Text = "Active items are included on future payslips; inactive items remain available for later use.", Location = new Point(18, 32), Size = new Size(560, 18),
                 AutoEllipsis = true,
                 Font = CompanySmall, ForeColor = Theme.TextGray, BackColor = Color.White
             };
             gridHeader.Controls.Add(benefitsTitle);
             gridHeader.Controls.Add(benefitsDescription);
-            var deleteBenefit = BuildDangerButton("Remove selected");
-            deleteBenefit.Dock = DockStyle.Right;
-            deleteBenefit.Width = 154;
+            var deleteBenefit = BuildDangerButton("Remove Selected");
+            deleteBenefit.Size = new Size(154, 36);
+            deleteBenefit.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             deleteBenefit.Click += (s, e) => DeleteSelectedBenefit();
-            gridHeader.Controls.Add(deleteBenefit);
+
+            var benefitsFooter = new Panel
+            {
+                Dock = DockStyle.Bottom, Height = 50, BackColor = Color.White,
+                Padding = new Padding(14, 6, 14, 8)
+            };
+            benefitsFooter.Controls.Add(deleteBenefit);
+            benefitsFooter.Resize += (s, e) =>
+                deleteBenefit.Location = new Point(
+                    Math.Max(0, benefitsFooter.ClientSize.Width - deleteBenefit.Width - benefitsFooter.Padding.Right),
+                    Math.Max(0, benefitsFooter.ClientSize.Height - deleteBenefit.Height - benefitsFooter.Padding.Bottom));
 
             var gridHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
-            benefitsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
+            benefitsGrid = new DataGridView
+            {
+                Dock = DockStyle.Fill,
+                ReadOnly = false,
+                AllowUserToAddRows = false,
+                EditMode = DataGridViewEditMode.EditOnEnter,
+                SelectionMode = DataGridViewSelectionMode.FullRowSelect
+            };
             GridStyle.Apply(benefitsGrid);
             benefitsGrid.DefaultCellStyle.Font = Theme.Body;
             benefitsGrid.AlternatingRowsDefaultCellStyle.Font = Theme.Body;
@@ -657,9 +763,38 @@ namespace PAYROLL
                 e.CellStyle.Font = Theme.Body;
                 if (benefitsGrid.Columns[e.ColumnIndex].Name == "Default Amount")
                 {
-                    e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                    e.CellStyle.Padding = new Padding(10, 0, 14, 0);
+                    e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    e.CellStyle.Padding = Padding.Empty;
                     e.CellStyle.Format = "₱#,##0.00";
+                }
+                else if (benefitsGrid.Columns[e.ColumnIndex].Name == "Active")
+                {
+                    e.CellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    e.CellStyle.Padding = Padding.Empty;
+                }
+            };
+            benefitsGrid.CurrentCellDirtyStateChanged += (s, e) =>
+            {
+                if (benefitsGrid.IsCurrentCellDirty)
+                    benefitsGrid.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            };
+            benefitsGrid.CellValueChanged += (s, e) =>
+            {
+                if (e.RowIndex < 0 || e.ColumnIndex < 0 ||
+                    benefitsGrid.Columns[e.ColumnIndex].Name != "Active") return;
+                if (benefitsGrid.Rows[e.RowIndex].Cells["BenefitID"].Value is not int id) return;
+                bool active = Convert.ToBoolean(benefitsGrid.Rows[e.RowIndex].Cells["Active"].Value);
+                try
+                {
+                    CompanyService.SetBenefitActive(id, active);
+                    benefitsGrid.Rows[e.RowIndex].Cells["Active"].ToolTipText =
+                        active ? "Included in new payslips" : "Excluded from new payslips";
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show("Could not update the pay item status: " + ex.Message,
+                        "Company Benefits", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    LoadBenefits();
                 }
             };
             benefitsEmptyState = new Label
@@ -670,14 +805,14 @@ namespace PAYROLL
             };
             gridHeader.Resize += (s, e) =>
             {
-                deleteBenefit.Width = Math.Min(154, Math.Max(80, gridHeader.ClientSize.Width / 3));
-                int textWidth = Math.Max(0, gridHeader.ClientSize.Width - deleteBenefit.Width - 54);
+                int textWidth = Math.Max(0, gridHeader.ClientSize.Width - 36);
                 benefitsTitle.Width = textWidth;
                 benefitsDescription.Width = textWidth;
             };
             gridHost.Controls.Add(benefitsEmptyState);
             gridHost.Controls.Add(benefitsGrid);
             gridCard.Controls.Add(gridHost);
+            gridCard.Controls.Add(benefitsFooter);
             gridCard.Controls.Add(gridHeader);
 
             page.Controls.Add(gridCard);
@@ -696,16 +831,27 @@ namespace PAYROLL
                 table.Columns.Add("Pay Item");
                 table.Columns.Add("Source");
                 table.Columns.Add("Default Amount", typeof(decimal));
+                table.Columns.Add("Active", typeof(bool));
                 foreach (var benefit in benefits)
-                    table.Rows.Add(benefit.BenefitId, benefit.BenefitName, benefit.Source, benefit.DefaultAmount);
+                    table.Rows.Add(benefit.BenefitId, benefit.BenefitName, benefit.Source,
+                        benefit.DefaultAmount, benefit.IsActive);
                 benefitsGrid.DataSource = table;
                 if (benefitsGrid.Columns["BenefitID"] is DataGridViewColumn idColumn)
                     idColumn.Visible = false;
+                foreach (DataGridViewColumn column in benefitsGrid.Columns)
+                    column.ReadOnly = column.Name != "Active";
+                if (benefitsGrid.Columns["Active"] is DataGridViewColumn activeColumn)
+                {
+                    activeColumn.HeaderText = "Active";
+                    activeColumn.Width = 72;
+                    activeColumn.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    activeColumn.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                }
                 if (benefitsGrid.Columns["Default Amount"] is DataGridViewColumn amountColumn)
                 {
                     amountColumn.DefaultCellStyle.Format = "₱#,##0.00";
-                    amountColumn.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-                    amountColumn.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+                    amountColumn.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+                    amountColumn.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleCenter;
                 }
                 benefitsGrid.Visible = table.Rows.Count > 0;
                 benefitsEmptyState.Visible = table.Rows.Count == 0;
@@ -800,38 +946,22 @@ namespace PAYROLL
             // right, matching the HR dashboard's information hierarchy.
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 64));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 36));
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
             layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            var title = new Label
-            {
-                Text = "Calendar & Attendance",
-                Font = Theme.H2,
-                ForeColor = Theme.TextDark,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                BackColor = Theme.Bg
-            };
             calendarDateLabel = new Label
             {
                 Font = CompanyBodyBold,
                 ForeColor = Theme.TextGray,
                 Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleRight,
-                BackColor = Theme.Bg
+                TextAlign = ContentAlignment.MiddleLeft,
+                BackColor = Theme.Bg,
+                Padding = new Padding(14, 0, 0, 0)
             };
-            calendarMonth = new MonthCalendar
+            calendarMonth = new MonthlyCalendarControl
             {
                 Dock = DockStyle.Fill,
-                MaxSelectionCount = 1,
-                CalendarDimensions = new Size(1, 1),
-                FirstDayOfWeek = Day.Sunday,
                 BackColor = Color.White,
-                ForeColor = Theme.TextDark,
-                TitleBackColor = Theme.Accent,
-                TitleForeColor = Color.White,
-                TrailingForeColor = Theme.TextGray,
-                Font = new Font("Segoe UI", 12f),
                 Margin = Padding.Empty
             };
             calendarMonth.DateChanged += (s, e) => LoadCalendar();
@@ -857,7 +987,9 @@ namespace PAYROLL
                 BackColor = Theme.Bg, Margin = Padding.Empty, Padding = Padding.Empty
             };
             calendarColumn.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            calendarColumn.RowStyles.Add(new RowStyle(SizeType.Absolute, 300));
+            calendarColumn.RowStyles.Add(attendanceOnly
+                ? new RowStyle(SizeType.Percent, 100)
+                : new RowStyle(SizeType.Absolute, 300));
             calendarColumn.Controls.Add(calendarCard, 0, 0);
             if (!attendanceOnly)
             {
@@ -865,12 +997,21 @@ namespace PAYROLL
                 calendarColumn.Controls.Add(BuildMyAttendancePanel(), 0, 1);
             }
 
-            calendarEventsGrid = new DataGridView { Dock = DockStyle.Fill, ReadOnly = true };
+            calendarEventsGrid = new AttendanceDataGridView
+            {
+                Dock = DockStyle.Fill,
+                ReadOnly = true,
+                AllowUserToAddRows = false,
+                EmptyMessage = "No attendance records for the selected date"
+            };
             GridStyle.Apply(calendarEventsGrid);
             calendarEventsGrid.DefaultCellStyle.Font = CompanyBody;
-            calendarEventsGrid.ColumnHeadersDefaultCellStyle.Font = CompanyHeader;
-            calendarEventsGrid.ColumnHeadersHeight = 54;
+            calendarEventsGrid.DefaultCellStyle.Padding = new Padding(8, 0, 6, 0);
+            calendarEventsGrid.ColumnHeadersDefaultCellStyle.Font = CompanySmallBold;
+            calendarEventsGrid.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 0, 4, 0);
+            calendarEventsGrid.ColumnHeadersHeight = 44;
             calendarEventsGrid.RowTemplate.Height = 52;
+            calendarEventsGrid.DataBindingComplete += (s, e) => ConfigureCalendarEventsColumns();
             calendarEventsGrid.CellClick += (s, e) =>
             {
                 if (e.RowIndex < 0 || e.ColumnIndex < 0 || calendarEventsGrid.Columns[e.ColumnIndex].Name != "Undertime") return;
@@ -907,7 +1048,7 @@ namespace PAYROLL
             };
             calendarDepartmentCards = new FlowLayoutPanel
             {
-                Dock = DockStyle.Fill, AutoScroll = true, WrapContents = true,
+                Dock = DockStyle.Fill, AutoScroll = false, WrapContents = true,
                 FlowDirection = FlowDirection.LeftToRight, BackColor = Color.White,
                 Padding = new Padding(6)
             };
@@ -917,11 +1058,12 @@ namespace PAYROLL
                 Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5,
                 BackColor = Theme.Bg, Padding = new Padding(0)
             };
+            calendarDetails = details;
             details.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             details.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-            details.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-            details.RowStyles.Add(new RowStyle(SizeType.Absolute, 150));
-            details.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+            details.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+            details.RowStyles.Add(new RowStyle(SizeType.Absolute, 102));
+            details.RowStyles.Add(new RowStyle(SizeType.Absolute, 54));
             details.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
             calendarHolidayLabel = new Label
@@ -931,13 +1073,36 @@ namespace PAYROLL
                 BackColor = Color.White, Padding = new Padding(12, 0, 8, 0),
                 AutoEllipsis = true
             };
-            var departmentHeading = new Label
+            var departmentHeading = new Panel
             {
-                Text = "CHOOSE A DEPARTMENT  ·  CHECKED IN ON THIS DATE", Dock = DockStyle.Fill,
-                Font = CompanySmallBold, ForeColor = Theme.TextGray,
+                Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(0, 0, 8, 0)
+            };
+            var departmentHeadingLabel = new Label
+            {
+                Text = "CHOOSE A DEPARTMENT  ·  CHECKED IN ON THIS DATE",
+                Dock = DockStyle.Fill, Font = CompanySmallBold, ForeColor = Theme.TextGray,
                 TextAlign = ContentAlignment.MiddleLeft, BackColor = Theme.Bg
             };
-            var attendanceToolbar = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg };
+            calendarDepartmentFilter = new ComboBox
+            {
+                Dock = DockStyle.Right, Width = 270, DropDownWidth = 270,
+                DropDownStyle = ComboBoxStyle.DropDownList
+            };
+            StylePicker(calendarDepartmentFilter);
+            calendarDepartmentFilter.SelectedIndexChanged += (s, e) =>
+            {
+                if (loadingDepartmentFilter || calendarDepartmentFilter.SelectedItem is not DepartmentFilterOption option)
+                    return;
+                selectedCalendarDepartmentId = option.DepartmentId;
+                LoadCalendarDepartments();
+            };
+            departmentHeading.Controls.Add(departmentHeadingLabel);
+            departmentHeading.Controls.Add(calendarDepartmentFilter);
+            var attendanceToolbar = new Panel
+            {
+                Dock = DockStyle.Fill, BackColor = Theme.Bg,
+                Margin = new Padding(0, 12, 0, 0)
+            };
             var attendanceHeading = new Label
             {
                 Text = attendanceOnly ? "Team attendance" : "Employee attendance", Font = CompanyBodyBold,
@@ -953,6 +1118,15 @@ namespace PAYROLL
                 Visible = attendanceOnly
             };
             recordAttendance.Click += (s, e) => OpenSelectedSupervisorAttendance();
+            var recordMyAttendance = new ModernButton
+            {
+                Text = "Record My Attendance",
+                Dock = DockStyle.Right,
+                Size = new Size(190, 34),
+                SurroundColor = Theme.Bg,
+                Visible = attendanceOnly && signedInEmployeeId.HasValue
+            };
+            recordMyAttendance.Click += (s, e) => OpenMyAttendance();
             var approveOvertime = new ModernButton
             {
                 Text = "Approve Selected OT",
@@ -964,7 +1138,17 @@ namespace PAYROLL
             attendanceToolbar.Controls.Add(attendanceHeading);
             attendanceToolbar.Controls.Add(approveOvertime);
             if (attendanceOnly) attendanceToolbar.Controls.Add(recordAttendance);
-            details.Controls.Add(calendarHolidayLabel, 0, 0);
+            if (attendanceOnly && signedInEmployeeId.HasValue)
+                attendanceToolbar.Controls.Add(recordMyAttendance);
+            var holidayCard = new RoundedPanel
+            {
+                Dock = DockStyle.Fill, BackColor = Color.White, SurroundColor = Theme.Bg,
+                BorderColor = Theme.CardBorder, CornerRadius = 12, Shadow = false,
+                Padding = new Padding(12, 0, 8, 0)
+            };
+            calendarHolidayLabel.Padding = Padding.Empty;
+            holidayCard.Controls.Add(calendarHolidayLabel);
+            details.Controls.Add(holidayCard, 0, 0);
             details.Controls.Add(departmentHeading, 0, 1);
             details.Controls.Add(calendarDepartmentCards, 0, 2);
             details.Controls.Add(attendanceToolbar, 0, 3);
@@ -977,12 +1161,13 @@ namespace PAYROLL
             eventsCard.Controls.Add(calendarEventsGrid);
             details.Controls.Add(eventsCard, 0, 4);
 
-            layout.Controls.Add(title, 0, 0);
             layout.Controls.Add(calendarDateLabel, 1, 0);
             layout.Controls.Add(details, 0, 1);
             layout.Controls.Add(calendarColumn, 1, 1);
             page.Controls.Add(layout);
-            page.Controls.Add(BuildPageHeader("Calendar & attendance", "Review company holidays, department attendance, overtime, and undertime records for a selected date."));
+            details.Resize += (s, e) => FitCalendarDepartmentSection();
+            calendarDepartmentCards.Resize += (s, e) => FitCalendarDepartmentSection();
+            page.Controls.Add(BuildPageHeader("Calendar Attendance", "Review company holidays, department attendance, overtime, and undertime records for a selected date.", 62));
             return page;
         }
 
@@ -1217,21 +1402,62 @@ namespace PAYROLL
             }
         }
 
+        private void UpdateDepartmentFilter(List<Department> departments)
+        {
+            if (calendarDepartmentFilter == null) return;
+            bool allowAllDepartments = !attendanceOnly || !attendanceDepartmentScopeId.HasValue;
+            int? requestedDepartmentId = selectedCalendarDepartmentId;
+            loadingDepartmentFilter = true;
+            try
+            {
+                calendarDepartmentFilter.BeginUpdate();
+                calendarDepartmentFilter.Items.Clear();
+                if (allowAllDepartments)
+                    calendarDepartmentFilter.Items.Add(new DepartmentFilterOption(null, "All Departments"));
+                foreach (var department in departments)
+                    calendarDepartmentFilter.Items.Add(new DepartmentFilterOption(
+                        department.DepartmentId, department.DepartmentName));
+
+                int selectedIndex = 0;
+                if (requestedDepartmentId.HasValue)
+                {
+                    for (int i = 0; i < calendarDepartmentFilter.Items.Count; i++)
+                    {
+                        if (calendarDepartmentFilter.Items[i] is DepartmentFilterOption option &&
+                            option.DepartmentId == requestedDepartmentId)
+                        {
+                            selectedIndex = i;
+                            break;
+                        }
+                    }
+                }
+                if (calendarDepartmentFilter.Items.Count > 0)
+                    calendarDepartmentFilter.SelectedIndex = selectedIndex;
+            }
+            finally
+            {
+                calendarDepartmentFilter.EndUpdate();
+                loadingDepartmentFilter = false;
+            }
+
+            if (!allowAllDepartments && departments.Count > 0 && !requestedDepartmentId.HasValue)
+                selectedCalendarDepartmentId = departments[0].DepartmentId;
+        }
+
         private void LoadCalendarDepartments()
         {
             loadingCalendar = true;
             var departments = CompanyService.ListDepartments();
-            if (attendanceOnly)
+            if (attendanceOnly && attendanceDepartmentScopeId.HasValue)
             {
-                departments = attendanceDepartmentScopeId.HasValue
-                    ? departments.Where(department => department.DepartmentId == attendanceDepartmentScopeId.Value).ToList()
-                    : new List<Department>();
+                departments = departments.Where(department =>
+                    department.DepartmentId == attendanceDepartmentScopeId.Value).ToList();
             }
+            UpdateDepartmentFilter(departments);
+            if (selectedCalendarDepartmentId.HasValue &&
+                !departments.Any(department => department.DepartmentId == selectedCalendarDepartmentId.Value))
+                selectedCalendarDepartmentId = null;
             var checkInCounts = CompanyService.CountDepartmentCheckIns(calendarMonth.SelectionStart.Date);
-            int targetDepartmentId = selectedCalendarDepartmentId ?? departments.FirstOrDefault()?.DepartmentId ?? 0;
-            int targetIndex = departments.FindIndex(department => department.DepartmentId == targetDepartmentId);
-            if (targetIndex < 0 && departments.Count > 0) targetIndex = 0;
-            selectedCalendarDepartmentId = targetIndex >= 0 ? departments[targetIndex].DepartmentId : null;
             calendarDepartmentCards.SuspendLayout();
             calendarDepartmentCards.Controls.Clear();
             if (departments.Count == 0)
@@ -1253,7 +1479,7 @@ namespace PAYROLL
                     bool selected = selectedCalendarDepartmentId == departmentId;
                     var card = new RoundedPanel
                     {
-                        Size = new Size(205, 76), Margin = new Padding(4),
+                         Size = new Size(240, 76), Margin = new Padding(4),
                         BackColor = selected ? Color.FromArgb(239, 246, 255) : Color.White,
                         BorderColor = selected ? Theme.Accent : Theme.CardBorder,
                         SurroundColor = Color.White,
@@ -1263,14 +1489,14 @@ namespace PAYROLL
                     var name = new Label
                     {
                         Text = department.DepartmentName, Location = new Point(10, 9),
-                        Size = new Size(181, 25), AutoEllipsis = true,
-                        Font = CompanyBodyBold, ForeColor = selected ? Theme.Accent : Theme.TextDark,
+                        Size = new Size(220, 25), AutoEllipsis = false,
+                        Font = CompanySmallBold, ForeColor = selected ? Theme.Accent : Theme.TextDark,
                         Cursor = Cursors.Hand, BackColor = Color.Transparent
                     };
                     var countLabel = new Label
                     {
                         Text = $"{checkedInCount} checked in", Location = new Point(10, 39),
-                        Size = new Size(181, 20), Font = CompanySmall,
+                        Size = new Size(220, 20), Font = CompanySmall,
                         ForeColor = selected ? Theme.Accent : Theme.TextGray,
                         Cursor = Cursors.Hand, BackColor = Color.Transparent
                     };
@@ -1287,12 +1513,57 @@ namespace PAYROLL
             if (selectedCalendarDepartmentId.HasValue)
                 LoadCalendarDepartmentAttendance();
             else
-                calendarEventsGrid.DataSource = null;
+                LoadCalendarDepartmentAttendance();
+        }
+
+        private void FitCalendarDepartmentSection()
+        {
+            if (calendarDetails == null || calendarDepartmentCards == null ||
+                calendarDetails.RowStyles.Count < 3 || calendarDepartmentCards.ClientSize.Width <= 0)
+                return;
+
+            int cardCount = calendarDepartmentCards.Controls.OfType<RoundedPanel>().Count();
+            int targetHeight;
+            if (cardCount == 0)
+            {
+                targetHeight = 54;
+            }
+            else
+            {
+                const int cardWidthWithMargin = 248;
+                int availableWidth = Math.Max(1,
+                    calendarDepartmentCards.ClientSize.Width - calendarDepartmentCards.Padding.Horizontal);
+                int columns = Math.Max(1, (availableWidth + 8) / cardWidthWithMargin);
+                int rows = (int)Math.Ceiling(cardCount / (double)columns);
+                // Each 76px card has 4px top/bottom margins. Keep only a
+                // compact 12px breathing room beneath the final row.
+                targetHeight = rows * 84 + calendarDepartmentCards.Padding.Top + 12;
+            }
+
+            RowStyle row = calendarDetails.RowStyles[2];
+            if (row.SizeType != SizeType.Absolute || Math.Abs(row.Height - targetHeight) > 0.5f)
+            {
+                row.SizeType = SizeType.Absolute;
+                row.Height = targetHeight;
+                calendarDetails.PerformLayout();
+            }
         }
 
         private void SelectCalendarDepartment(int departmentId)
         {
             if (selectedCalendarDepartmentId == departmentId) return;
+            if (calendarDepartmentFilter != null)
+            {
+                for (int i = 0; i < calendarDepartmentFilter.Items.Count; i++)
+                {
+                    if (calendarDepartmentFilter.Items[i] is DepartmentFilterOption option &&
+                        option.DepartmentId == departmentId)
+                    {
+                        calendarDepartmentFilter.SelectedIndex = i;
+                        return;
+                    }
+                }
+            }
             selectedCalendarDepartmentId = departmentId;
             foreach (Control control in calendarDepartmentCards.Controls)
             {
@@ -1316,14 +1587,20 @@ namespace PAYROLL
 
         private void LoadCalendarDepartmentAttendance()
         {
-            if (loadingCalendar || selectedCalendarDepartmentId is not int departmentId) return;
-            if (attendanceOnly && departmentId != attendanceDepartmentScopeId)
-            {
-                calendarEventsGrid.DataSource = null;
-                return;
-            }
+            if (loadingCalendar) return;
             DateTime selected = calendarMonth.SelectionStart.Date;
-            var attendance = CompanyService.ListDepartmentAttendance(departmentId, selected);
+            var departments = CompanyService.ListDepartments();
+            if (attendanceOnly && attendanceDepartmentScopeId.HasValue)
+                departments = departments.Where(department =>
+                    department.DepartmentId == attendanceDepartmentScopeId.Value).ToList();
+            if (selectedCalendarDepartmentId is int departmentId)
+                departments = departments.Where(department => department.DepartmentId == departmentId).ToList();
+
+            var attendanceRows = new List<(string DepartmentName, AttendanceRecord Record)>();
+            foreach (var department in departments)
+                foreach (var record in CompanyService.ListDepartmentAttendance(department.DepartmentId, selected))
+                    attendanceRows.Add((department.DepartmentName, record));
+
             var leaveByEmployee = LeaveService.ListForRange(selected, selected)
                 .GroupBy(leave => leave.EmployeeId)
                 .ToDictionary(group => group.Key, group => string.Join(", ", group.Select(leave =>
@@ -1332,54 +1609,120 @@ namespace PAYROLL
             table.Columns.Add("EmployeeID", typeof(int));
             table.Columns.Add("AttendanceDate", typeof(DateTime));
             table.Columns.Add("Employee");
-            table.Columns.Add("Status");
+            table.Columns.Add("Department");
             table.Columns.Add("Time In");
-            table.Columns.Add("Break Out");
-            table.Columns.Add("Break In");
             table.Columns.Add("Time Out");
-            table.Columns.Add("Overtime Hours");
-            table.Columns.Add("Overtime Approval");
-            table.Columns.Add("Leave");
+            table.Columns.Add("Total Hrs");
+            table.Columns.Add("OT Hrs");
+            table.Columns.Add("Status");
             table.Columns.Add("OvertimeMinutes", typeof(int));
             table.Columns.Add("OvertimeApproved", typeof(bool));
             table.Columns.Add("Undertime");
-            foreach (var record in attendance)
+            foreach (var row in attendanceRows)
             {
+                var record = row.Record;
                 int overtimeMinutes = record.TimeOut.HasValue ? AttendanceService.GetOvertimeMinutes(record) : 0;
+                decimal totalHours = 0m;
+                if (record.TimeIn.HasValue && record.TimeOut.HasValue)
+                {
+                    TimeSpan worked = record.TimeOut.Value - record.TimeIn.Value;
+                    if (record.BreakOut.HasValue && record.BreakIn.HasValue)
+                        worked -= record.BreakIn.Value - record.BreakOut.Value;
+                    totalHours = Math.Max(0, (decimal)worked.TotalHours);
+                }
+                string status = record.Status;
+                if (leaveByEmployee.TryGetValue(record.EmployeeId, out var leaveStatus) &&
+                    !string.IsNullOrWhiteSpace(leaveStatus) && status == "Absent")
+                    status = leaveStatus;
                 table.Rows.Add(record.EmployeeId, record.AttendanceDate.Date, record.EmployeeName,
-                    record.Status,
+                    row.DepartmentName,
                     record.TimeIn?.ToString(@"hh\:mm") ?? "—",
-                    record.BreakOut?.ToString(@"hh\:mm") ?? "—",
-                    record.BreakIn?.ToString(@"hh\:mm") ?? "—",
                     record.TimeOut?.ToString(@"hh\:mm") ?? "—",
-                    (overtimeMinutes / 60m).ToString("0.##"),
-                    overtimeMinutes == 0 ? "—" : record.OvertimeApproved ? "Approved" : "Pending",
-                    leaveByEmployee.TryGetValue(record.EmployeeId, out var leaveStatus) ? leaveStatus : "—",
+                    totalHours.ToString("0.##"),
+                    (overtimeMinutes / 60m).ToString("0.##"), status,
                     overtimeMinutes, record.OvertimeApproved, UndertimeText(record));
             }
-            calendarEventsGrid.DataSource = table;
-            calendarEventsGrid.Columns["EmployeeID"]!.Visible = false;
-            calendarEventsGrid.Columns["AttendanceDate"]!.Visible = false;
-            calendarEventsGrid.Columns["OvertimeMinutes"]!.Visible = false;
-            calendarEventsGrid.Columns["OvertimeApproved"]!.Visible = false;
-            if (attendanceOnly && calendarEventsGrid.Columns["RecordAttendance"] == null)
+            calendarEventsGrid.SuspendLayout();
+            try
             {
-                var recordColumn = new DataGridViewButtonColumn
+                calendarEventsGrid.DataSource = table;
+                if (calendarEventsGrid.Columns["EmployeeID"] is DataGridViewColumn employeeIdColumn &&
+                    employeeIdColumn.DataGridView != null)
+                    employeeIdColumn.Visible = false;
+                if (calendarEventsGrid.Columns["AttendanceDate"] is DataGridViewColumn attendanceDateColumn &&
+                    attendanceDateColumn.DataGridView != null)
+                    attendanceDateColumn.Visible = false;
+                if (calendarEventsGrid.Columns["OvertimeMinutes"] is DataGridViewColumn overtimeMinutesColumn &&
+                    overtimeMinutesColumn.DataGridView != null)
+                    overtimeMinutesColumn.Visible = false;
+                if (calendarEventsGrid.Columns["OvertimeApproved"] is DataGridViewColumn overtimeApprovedColumn &&
+                    overtimeApprovedColumn.DataGridView != null)
+                    overtimeApprovedColumn.Visible = false;
+                if (calendarEventsGrid.Columns["Undertime"] is DataGridViewColumn undertimeDataColumn &&
+                    undertimeDataColumn.DataGridView != null)
+                    undertimeDataColumn.Visible = true;
+                if (attendanceOnly && calendarEventsGrid.Columns["RecordAttendance"] is not DataGridViewColumn)
                 {
-                    Name = "RecordAttendance",
-                    HeaderText = "Action",
-                    Text = "Record",
-                    UseColumnTextForButtonValue = true,
-                    Width = 86,
-                    FlatStyle = FlatStyle.Flat
-                };
-                calendarEventsGrid.Columns.Add(recordColumn);
+                    var recordColumn = new DataGridViewButtonColumn
+                    {
+                        Name = "RecordAttendance",
+                        HeaderText = "Action",
+                        Text = "Record",
+                        UseColumnTextForButtonValue = true,
+                        Width = 86,
+                        FlatStyle = FlatStyle.Flat
+                    };
+                    calendarEventsGrid.Columns.Add(recordColumn);
+                }
+                ConfigureCalendarEventsColumns();
+                calendarEventsGrid.EmptyMessage = "No attendance records for the selected date";
+                calendarEventsGrid.Invalidate();
             }
-            if (calendarEventsGrid.Columns["Employee"] is DataGridViewColumn employeeColumn)
-                employeeColumn.AutoSizeMode = DataGridViewAutoSizeColumnMode.AllCells;
-            foreach (string columnName in new[] { "Time In", "Break Out", "Break In", "Time Out", "Overtime Hours" })
-                if (calendarEventsGrid.Columns[columnName] is DataGridViewColumn timeColumn)
-                    timeColumn.MinimumWidth = 78;
+            finally
+            {
+                calendarEventsGrid.ResumeLayout(true);
+            }
+        }
+
+        private void ConfigureCalendarEventsColumns()
+        {
+            if (calendarEventsGrid == null || calendarEventsGrid.IsDisposed ||
+                !calendarEventsGrid.IsHandleCreated)
+                return;
+
+            try
+            {
+                calendarEventsGrid.SuspendLayout();
+                SetCalendarColumnWidth("Employee", 120);
+                SetCalendarColumnWidth("Department", 145);
+                SetCalendarColumnWidth("Time In", 82);
+                SetCalendarColumnWidth("Time Out", 82);
+                SetCalendarColumnWidth("Total Hrs", 90);
+                SetCalendarColumnWidth("OT Hrs", 72);
+                SetCalendarColumnWidth("Status", 90);
+                SetCalendarColumnWidth("Undertime", 150);
+                SetCalendarColumnWidth("RecordAttendance", 90);
+            }
+            catch
+            {
+                // Data binding can temporarily detach generated columns. A
+                // visual resize failure must never interrupt attendance loading.
+            }
+            finally
+            {
+                calendarEventsGrid.ResumeLayout(true);
+            }
+        }
+
+        private void SetCalendarColumnWidth(string columnName, int width)
+        {
+            if (calendarEventsGrid.Columns[columnName] is not DataGridViewColumn column ||
+                column.DataGridView == null || column.DataGridView != calendarEventsGrid)
+                return;
+
+            column.AutoSizeMode = DataGridViewAutoSizeColumnMode.None;
+            if (column.DataGridView != null)
+                column.Width = width;
         }
 
         // e.g. "1h 20m (Needs follow-up)" until management has talked to the employee.
@@ -1437,6 +1780,22 @@ namespace PAYROLL
 
             string employeeName = calendarEventsGrid.CurrentRow.Cells["Employee"].Value?.ToString() ?? "Employee";
             OpenSupervisorAttendance(employeeId, employeeName);
+        }
+
+        private void OpenMyAttendance()
+        {
+            if (!attendanceOnly || !signedInEmployeeId.HasValue) return;
+            if (calendarMonth.SelectionStart.Date != DateTime.Today)
+            {
+                MessageBox.Show(this, "Attendance can only be recorded for today. Select today's date in the calendar.",
+                    "My Attendance", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var entry = new SupervisorAttendanceEntryForm(
+                "My attendance", signedInEmployeeId.Value, LoadCalendar);
+            entry.ShowDialog(this);
+            LoadCalendar();
         }
 
         private void OpenSupervisorAttendance(int employeeId, string employeeName)
@@ -1527,9 +1886,9 @@ namespace PAYROLL
             };
             gridHeader.Controls.Add(departmentTitle);
             gridHeader.Controls.Add(departmentDescription);
-            var deleteBtn = BuildDangerButton("Remove selected");
-            deleteBtn.Dock = DockStyle.Right;
-            deleteBtn.Width = 154;
+            var deleteBtn = BuildDangerButton("Remove Selected");
+            deleteBtn.Size = new Size(154, 36);
+            deleteBtn.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
             deleteBtn.Click += (s, e) =>
             {
                 if (departmentsGrid.CurrentRow?.Cells["DepartmentID"].Value is not int id) return;
@@ -1539,11 +1898,19 @@ namespace PAYROLL
                 try { CompanyService.DeleteDepartment(id); LoadDepartments(); }
                 catch (Exception ex) { MessageBox.Show(ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error); }
             };
-            gridHeader.Controls.Add(deleteBtn);
+            var departmentsFooter = new Panel
+            {
+                Dock = DockStyle.Bottom, Height = 50, BackColor = Color.White,
+                Padding = new Padding(14, 6, 14, 8)
+            };
+            departmentsFooter.Controls.Add(deleteBtn);
+            departmentsFooter.Resize += (s, e) =>
+                deleteBtn.Location = new Point(
+                    Math.Max(0, departmentsFooter.ClientSize.Width - deleteBtn.Width - departmentsFooter.Padding.Right),
+                    Math.Max(0, departmentsFooter.ClientSize.Height - deleteBtn.Height - departmentsFooter.Padding.Bottom));
             gridHeader.Resize += (s, e) =>
             {
-                deleteBtn.Width = Math.Min(154, Math.Max(80, gridHeader.ClientSize.Width / 3));
-                int textWidth = Math.Max(0, gridHeader.ClientSize.Width - deleteBtn.Width - 54);
+                int textWidth = Math.Max(0, gridHeader.ClientSize.Width - 36);
                 departmentTitle.Width = textWidth;
                 departmentDescription.Width = textWidth;
             };
@@ -1553,6 +1920,7 @@ namespace PAYROLL
             departmentsGrid.ColumnHeadersDefaultCellStyle.Font = CompanyBodyBold;
 
             gridCard.Controls.Add(departmentsGrid);
+            gridCard.Controls.Add(departmentsFooter);
             gridCard.Controls.Add(gridHeader);
             setupCard.Controls.Add(toolbar);
             page.Controls.Add(gridCard);
@@ -1577,6 +1945,29 @@ namespace PAYROLL
             catch (Exception ex)
             {
                 MessageBox.Show("Could not load departments: " + ex.Message, "Database Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private sealed class AttendanceDataGridView : DataGridView
+        {
+            [System.ComponentModel.DesignerSerializationVisibility(
+                System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+            public string EmptyMessage { get; set; } = "No attendance records for the selected date";
+
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                base.OnPaint(e);
+                if (Rows.Count != 0 || !ColumnHeadersVisible || ClientSize.Height <= ColumnHeadersHeight)
+                    return;
+
+                var body = new Rectangle(0, ColumnHeadersHeight, ClientSize.Width,
+                    ClientSize.Height - ColumnHeadersHeight);
+                using (var brush = new SolidBrush(BackColor))
+                    e.Graphics.FillRectangle(brush, body);
+                TextRenderer.DrawText(e.Graphics, EmptyMessage, Theme.Body,
+                    new Rectangle(body.X + 12, body.Y + 12, Math.Max(1, body.Width - 24), Math.Max(1, body.Height - 24)),
+                    Theme.TextGray, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.NoPrefix);
             }
         }
     }
